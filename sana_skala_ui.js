@@ -137,7 +137,7 @@
     modal = wrap;
 
     audio = new Audio();
-    audio.preload = 'metadata';
+    audio.preload = 'auto';
 
     el('sanaCloseBtn').addEventListener('click', close);
     el('sanaPlayBtn').addEventListener('click', toggle);
@@ -176,9 +176,10 @@
     audio.addEventListener('pause', function () { setPlayingUI(false); if (!closing) savePos(); stopLoop(); paint(audio.currentTime); syncAt(audio.currentTime); });
     audio.addEventListener('ended', function () { setPlayingUI(false); savePos(); stopLoop(); });
     audio.addEventListener('seeked', function () { paint(audio.currentTime); syncAt(audio.currentTime); });
-    audio.addEventListener('waiting', function () { setStatus('⌛ دەنگ بار دەکرێت...', false); });
+    audio.addEventListener('waiting', function () { /* silent: no download/loading notice */ });
     audio.addEventListener('playing', function () { setStatus('', false); setPlayingUI(true); startLoop(); });
     audio.addEventListener('canplay', function () { if (el('sanaStatus').textContent.indexOf('بار') !== -1) setStatus('', false); });
+    audio.addEventListener('stalled', function () { /* keep silent */ });
     audio.addEventListener('error', function () { setStatus('دەنگی ئەم بەشە نەتوانرا باربکرێت. پەیوەندی هێڵەکە بسەلمێنە.', true); });
     audio.addEventListener('timeupdate', function () { if (checkEnd()) return; if (!seeking) { paint(audio.currentTime); syncAt(audio.currentTime); } });
 
@@ -442,7 +443,6 @@
     setActive(0, false);
     paint(pendingSeek);
     el('sanaCards').scrollTop = 0;
-    setStatus('⌛ دەنگ بار دەکرێت...', false);
     audio.dataset.autoplay = wasPlaying ? '1' : '0';
     audio.src = currentPart.audio;
     audio.load();
