@@ -87,13 +87,19 @@
     });
     el('sanaSeek').addEventListener('change', function () {
       seeking = false;
-      if (audio && isFinite(audio.duration)) audio.currentTime = Math.min(+this.value, audio.duration - 0.2);
+      if (audio && isFinite(audio.duration)) {
+        var pc = currentPart || {};
+        audio.currentTime = Math.min(Math.max(+this.value, pc.introEnd || 0), (pc.speechEnd || audio.duration) - 0.2);
+      }
     });
     audio.addEventListener('loadedmetadata', function () {
       el('sanaDurTime').textContent = fmt(audio.duration);
-      el('sanaSeek').max = isFinite(audio.duration) ? audio.duration : 0;
-      if (pendingSeek > 0 && isFinite(audio.duration)) {
-        audio.currentTime = Math.min(pendingSeek, Math.max(0, audio.duration - 0.5));
+      var p0 = currentPart || {};
+      var lo0 = p0.introEnd || 0, hi0 = Math.min(p0.speechEnd || audio.duration, audio.duration);
+      el('sanaSeek').min = lo0;
+      el('sanaSeek').max = hi0;
+      if (isFinite(audio.duration)) {
+        audio.currentTime = Math.min(Math.max(pendingSeek > 0 ? pendingSeek : lo0, lo0), Math.max(lo0, hi0 - 0.5));
         pendingSeek = 0;
       }
       if (!audio.paused) startLoop();
@@ -136,8 +142,11 @@
     el('sanaCurTime').textContent = fmt(t);
     if (!seeking) {
       var s = el('sanaSeek');
-      if (isFinite(audio.duration) && audio.duration > 0) s.max = audio.duration;
-      s.value = Math.min(t, +s.max || 0);
+      var p = currentPart || {};
+      var lo = p.introEnd || 0, hi = Math.min(p.speechEnd || audio.duration || 0, audio.duration || 0);
+      s.min = lo;
+      if (hi > lo) s.max = hi;
+      s.value = Math.min(Math.max(t, lo), hi || t);
     }
   }
 
@@ -213,10 +222,10 @@
     el('sanaNowLabel').textContent = currentPart.title;
     el('sanaStatus').textContent = '';
     renderCards();
-    pendingSeek = 0;
+    pendingSeek = currentPart.introEnd || 0;
     var saved = 0;
     try { saved = +localStorage.getItem('quran_sana_pos_' + currentPart.id) || 0; } catch (e) {}
-    if (saved > 3) pendingSeek = saved;
+    if (saved > (currentPart.introEnd || 0) + 5) pendingSeek = saved;
     paint(0);
     el('sanaDurTime').textContent = '0:00';
     el('sanaSeek').value = 0;
@@ -231,6 +240,7 @@
     if (!audio || !currentPart) return;
     if (audio.paused) {
       el('sanaStatus').textContent = '';
+      if (isFinite(audio.duration) && audio.currentTime < (currentPart.introEnd || 0) - 0.5) audio.currentTime = currentPart.introEnd || 0;
       audio.play().catch(function (err) {
         el('sanaStatus').textContent = 'لێدان سەرکەوتوو نەبوو: ' + (err && err.message ? err.message : 'هەڵە');
       });
@@ -242,7 +252,8 @@
   function seekBy(d) {
     if (!audio) return;
     if (!isFinite(audio.duration)) return;
-    audio.currentTime = Math.max(0, Math.min(audio.duration - 0.2, audio.currentTime + d));
+    var pc2 = currentPart || {};
+    audio.currentTime = Math.max(pc2.introEnd || 0, Math.min((pc2.speechEnd || audio.duration) - 0.2, audio.currentTime + d));
   }
 
   function open(partId) {
