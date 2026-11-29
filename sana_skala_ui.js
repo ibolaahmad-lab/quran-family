@@ -373,11 +373,15 @@
 
   function startLoop() {
     if (rafId) return;
-    var step = function () {
+    var lastPaint = 0;
+    var step = function (ts) {
       if (!audio || audio.paused) { rafId = 0; return; }
       if (checkEnd()) { rafId = 0; return; }
-      paint(audio.currentTime);
-      syncAt(audio.currentTime);
+      if (!lastPaint || ts - lastPaint >= 100) {
+        lastPaint = ts;
+        paint(audio.currentTime);
+        syncAt(audio.currentTime);
+      }
       rafId = requestAnimationFrame(step);
     };
     rafId = requestAnimationFrame(step);
