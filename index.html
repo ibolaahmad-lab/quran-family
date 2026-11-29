@@ -5,14 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Quran Karim">
+  <meta name="apple-mobile-web-app-title" content="Quran Karim V3">
+  <meta name="application-name" content="Quran Karim V3">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <meta name="theme-color" content="#d4af37">
   <link rel="manifest" href="manifest.json">
-  <link rel="apple-touch-icon" href="quran.png">
-  <title>قورئانی پیرۆز ☽ قورئان ئاڵتمێت</title>
+  <link rel="icon" type="image/png" href="quran_v3_192.png">
+  <link rel="shortcut icon" href="quran_v3.ico">
+  <link rel="apple-touch-icon" href="quran_v3_192.png">
+  <title>قورئانی پیرۆز V3 ☽ قورئان ئاڵتمێت</title>
   
   <!-- Fonts & CDN: Google Fonts & Official King Fahd Uthmanic Script -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -49,19 +52,24 @@
     /* ========================================================= */
     /* 1. AUTHENTIC MEDINA UTHMANIC FONTS & ROOT VARIABLES       */
     /* ========================================================= */
-    /* Official King Fahd Complex (مجمع الملك فهد لطباعة المصحف الشريف بالمدينة المنورة) */
+    /* Official King Fahd Complex & Tanzil-Uthmani OpenType ccmp Fonts */
     @font-face {
       font-family: 'KFGQPC Uthman Taha Naskh';
-      src: url('amiri_quran.woff2') format('woff2'),
-           url('scheherazade_new.woff2') format('woff2');
+      src: url('uthmanic_hafs.woff2') format('woff2');
       font-display: swap;
       font-weight: normal;
       font-style: normal;
     }
     @font-face {
       font-family: 'UthmanicHafs';
-      src: url('scheherazade_new.woff2') format('woff2'),
-           url('amiri_quran.woff2') format('woff2');
+      src: url('UthmanicHafs1Ver18.woff2') format('woff2');
+      font-display: swap;
+      font-weight: normal;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'UthmanicHafs1Ver18';
+      src: url('UthmanicHafs1Ver18.woff2') format('woff2');
       font-display: swap;
       font-weight: normal;
       font-style: normal;
@@ -103,7 +111,7 @@
     }
 
     .dalail-font-uthmani {
-      font-family: 'Islamic', 'Amiri Quran', 'Scheherazade New', 'UthmanicHafs', serif !important;
+      font-family: 'Islamic', 'Scheherazade New', 'Amiri Quran', 'UthmanicHafs', serif !important;
     }
     .dalail-font-indopak {
       font-family: 'IndoPak_PDMS', 'IndoPak', 'Noto Nastaliq Urdu', serif !important;
@@ -121,9 +129,9 @@
 
     :root {
       --kurdish-font: 'Kurdish Font', 'Kurdish Harmattan', 'Noto Kufi Arabic', sans-serif;
-      --quran-font: 'Amiri Quran', 'Scheherazade New', 'UthmanicHafs', 'KFGQPC Uthman Taha Naskh', serif;
+      --quran-font: 'Scheherazade New', 'Amiri Quran', 'KFGQPC Uthman Taha Naskh', serif;
       --quran-font-size: 1.62rem;
-      --quran-line-height: 2.26;
+      --quran-line-height: 2.34;
       --ui-font: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       --gold-primary: #e5b84c;
       --gold-light: #fef08a;
@@ -137,12 +145,14 @@
       --text-sub: #e2e8f0;
       --text-muted: #a0aec0;
 
-      /* Authentic Tajweed Palette matching media_1794774769027_3c5e93ea.jpg */
-      --tj-madd-color: #dc2626;      /* Bright Crimson Red (Madd / 4-6 Harakat) */
-      --tj-ghunnah-color: #16a34a;   /* Vibrant Emerald Green (Ghunnah / 2 Harakat) */
-      --tj-qalqalah-color: #0284c7;  /* Royal Cyan-Blue (Qalqalah / قطب جد) */
-      --tj-iqlab-color: #9333ea;     /* Deep Violet Purple (Iqlab / ۢ) */
-      --tj-silent-color: #94a3b8;    /* Muted Slate Gray (Hamzat Wasl / Silent) */
+      /* Authentic Medina Tajweed Palette (Preserves 100% Arabic Cursive Shaping) */
+      --tj-madd-color: #dc2626;        /* Crimson Red (Madd Lazim / Muttasil / Munfasil 4-6 Harakat) */
+      --tj-madd-normal-color: #e11d48; /* Warm Rose (Superscript Alef / Sila Sughra 2 Harakat) */
+      --tj-ghunnah-color: #16a34a;     /* Emerald Green (Ghunnah Mushaddadah & Idgham bi-Ghunnah) */
+      --tj-ikhfa-color: #d97706;       /* Deep Amber-Gold (Ikhfa Haqiqi & Ikhfa Shafawi) */
+      --tj-qalqalah-color: #0284c7;    /* Royal Cyan-Blue (Qalqalah قطب جد) */
+      --tj-iqlab-color: #9333ea;       /* Deep Violet Purple (Iqlab ۢ / ۭ) */
+      --tj-silent-color: #94a3b8;      /* Muted Slate Gray (Silent / Wasl / Idgham bila Ghunnah) */
     }
 
     * {
@@ -677,24 +687,44 @@
     .cum-ayah-span,
     .cum-ayah-span *,
     .font-sample-arabic,
-    .font-sample-arabic *,
-    .tj-madd,
-    .tj-ghunnah,
-    .tj-qalqalah,
-    .tj-iqlab,
-    .tj-silent {
+    .font-sample-arabic * {
       font-family: var(--quran-font) !important;
       font-weight: normal !important;
       letter-spacing: normal !important;
-      word-spacing: normal !important;
+      font-kerning: normal;
+      font-variant-ligatures: common-ligatures contextual;
+      font-feature-settings: "kern" 1, "liga" 1, "clig" 1, "calt" 1, "ccmp" 1, "mark" 1, "mkmk" 1;
     }
 
-    /* Tajweed Inline Colors - Authentic calligraphic colors with cursive preservation */
-    .tj-madd { color: var(--tj-madd-color) !important; font-weight: normal !important; text-shadow: 0 0 1px rgba(225,29,72,0.25); letter-spacing: normal !important; }
-    .tj-ghunnah { color: var(--tj-ghunnah-color) !important; font-weight: normal !important; text-shadow: 0 0 1px rgba(5,150,105,0.25); letter-spacing: normal !important; }
-    .tj-qalqalah { color: var(--tj-qalqalah-color) !important; font-weight: normal !important; text-shadow: 0 0 1px rgba(2,132,199,0.25); letter-spacing: normal !important; }
-    .tj-iqlab { color: var(--tj-iqlab-color) !important; font-weight: normal !important; text-shadow: 0 0 1px rgba(124,58,237,0.25); }
-    .tj-silent { color: var(--tj-silent-color) !important; opacity: 0.75; font-weight: normal !important; }
+    /* Tajweed Inline Colors - Zero-layout-change inline spans so HarfBuzz preserves 100% Arabic cursive shaping */
+    .tj-madd,
+    .tj-madd-normal,
+    .tj-ghunnah,
+    .tj-ikhfa,
+    .tj-qalqalah,
+    .tj-iqlab,
+    .tj-silent {
+      display: inline !important;
+      font-family: inherit !important;
+      font-size: inherit !important;
+      font-weight: normal !important;
+      font-style: normal !important;
+      letter-spacing: normal !important;
+      word-spacing: inherit !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      border: none !important;
+      text-shadow: none !important;
+      font-variant-ligatures: inherit;
+      font-feature-settings: inherit;
+    }
+    .tj-madd { color: var(--tj-madd-color) !important; }
+    .tj-madd-normal { color: var(--tj-madd-normal-color) !important; }
+    .tj-ghunnah { color: var(--tj-ghunnah-color) !important; }
+    .tj-ikhfa { color: var(--tj-ikhfa-color) !important; }
+    .tj-qalqalah { color: var(--tj-qalqalah-color) !important; }
+    .tj-iqlab { color: var(--tj-iqlab-color) !important; }
+    .tj-silent { color: var(--tj-silent-color) !important; }
 
     /* ========================================================= */
     /* 2. TOP HEADER BAR                                         */
@@ -1073,15 +1103,15 @@
 
     /* Top External Header matching Image 1:1 (Directly above border frame) */
     .mushaf-external-header {
-      max-width: 760px;
-      width: 92%;
+      max-width: 720px;
+      width: 94%;
       margin: 0 auto 10px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       padding: 0 4px;
-      direction: ltr;
-      font-family: 'Amiri', 'Traditional Arabic', serif;
+      direction: rtl;
+      font-family: var(--quran-font);
       color: #1a1a1a;
       font-size: 1.25rem;
       font-weight: 700;
@@ -1194,55 +1224,66 @@
       text-align: justify !important;
       text-justify: inter-word !important;
       text-align-last: center !important;
-      line-height: 2.15 !important;
+      line-height: 2.34 !important;
       font-family: var(--quran-font);
-      font-size: var(--mushaf-font-size, 1.55rem) !important;
+      font-size: var(--mushaf-font-size, 1.62rem) !important;
       color: #111111;
-      word-spacing: 1px !important;
+      word-spacing: 0.04em !important;
       letter-spacing: normal !important;
+      font-kerning: normal;
+      font-variant-ligatures: common-ligatures contextual;
+      font-feature-settings: "kern" 1, "liga" 1, "clig" 1, "calt" 1, "ccmp" 1, "mark" 1, "mkmk" 1;
+      text-rendering: optimizeLegibility;
       -webkit-font-smoothing: antialiased;
+    }
+    .mushaf-flowing-text.mushaf-short-page {
+      text-align: center !important;
+      text-align-last: center !important;
+      word-spacing: 0.06em !important;
     }
 
     /* Murajaa Calligraphy Font Families & Dynamic Size */
-    .murajaa-font-kfgqpc, .murajaa-font-kfgqpc *, .murajaa-font-kfgqpc .mushaf-flowing-text, .murajaa-font-kfgqpc .mushaf-flowing-text * { font-family: 'KFGQPC Uthman Taha Naskh', 'Amiri Quran', serif !important; }
-    .murajaa-font-amiri, .murajaa-font-amiri *, .murajaa-font-amiri .mushaf-flowing-text, .murajaa-font-amiri .mushaf-flowing-text * { font-family: 'Amiri Quran', serif !important; }
-    .murajaa-font-scheherazade, .murajaa-font-scheherazade *, .murajaa-font-scheherazade .mushaf-flowing-text, .murajaa-font-scheherazade .mushaf-flowing-text * { font-family: 'Scheherazade New', serif !important; }
+    .murajaa-font-kfgqpc, .murajaa-font-kfgqpc *, .murajaa-font-kfgqpc .mushaf-flowing-text, .murajaa-font-kfgqpc .mushaf-flowing-text * { font-family: 'KFGQPC Uthman Taha Naskh', 'Scheherazade New', serif !important; }
+    .murajaa-font-amiri, .murajaa-font-amiri *, .murajaa-font-amiri .mushaf-flowing-text, .murajaa-font-amiri .mushaf-flowing-text * { font-family: 'Amiri Quran', 'Scheherazade New', serif !important; }
+    .murajaa-font-scheherazade, .murajaa-font-scheherazade *, .murajaa-font-scheherazade .mushaf-flowing-text, .murajaa-font-scheherazade .mushaf-flowing-text * { font-family: 'Scheherazade New', 'Amiri Quran', serif !important; }
     .murajaa-font-indopak, .murajaa-font-indopak *, .murajaa-font-indopak .mushaf-flowing-text, .murajaa-font-indopak .mushaf-flowing-text * { font-family: 'IndoPak', 'IndoPak_PDMS', 'Noto Nastaliq Urdu', serif !important; }
     #murajaaMushafCard .mushaf-flowing-text {
       font-size: var(--murajaa-font-size, inherit) !important;
     }
 
-    /* Active Ayah Box matching media_1794774769027_3c5e93ea.jpg & Image 1 */
+    /* Active Ayah Box - Zero horizontal layout shift so lines never jump or split */
     .mushaf-ayah-span {
       cursor: pointer;
-      padding: 3px 6px;
-      border-radius: 6px;
-      transition: all 0.2s ease;
+      padding: 2px 2px;
+      border-radius: 5px;
+      transition: background-color 0.18s ease;
       display: inline;
-      border: 1.5px solid transparent;
+      border: none;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
       touch-action: manipulation;
       -webkit-tap-highlight-color: rgba(16, 185, 129, 0.25);
     }
     .mushaf-ayah-span:hover {
-      background-color: rgba(16, 185, 129, 0.08);
-      border-color: rgba(16, 185, 129, 0.3);
+      background-color: rgba(16, 185, 129, 0.09);
     }
     .mushaf-ayah-span.active-highlight {
-      background-color: rgba(16, 185, 129, 0.05) !important; /* Ultra-faint soft emerald background */
-      border: 1px solid rgba(16, 185, 129, 0.08) !important; /* Extremely faint delicate border line */
-      border-radius: 4px !important;
-      padding: 0 2px !important; /* Compact zero-bleed padding */
+      background-color: rgba(16, 185, 129, 0.14) !important;
+      outline: 1px solid rgba(16, 185, 129, 0.28);
+      border-radius: 5px !important;
+      padding: 2px 2px !important;
       box-shadow: none !important;
       box-decoration-break: clone;
       -webkit-box-decoration-break: clone;
     }
 
-    /* Tajweed Coloring Classes (Active when Tajweed is toggled ON) */
-    .tajweed-madd { color: #f43f5e !important; font-weight: 700; text-shadow: 0 0 1px rgba(244,63,94,0.3); }
-    .tajweed-ghunnah { color: #10b981 !important; font-weight: 700; text-shadow: 0 0 1px rgba(16,185,129,0.3); }
-    .tajweed-qalqalah { color: #0284c7 !important; font-weight: 700; text-shadow: 0 0 1px rgba(2,132,199,0.3); }
-    .tajweed-iqlab { color: #a855f7 !important; font-weight: 700; text-shadow: 0 0 1px rgba(168,85,247,0.3); }
-    .tajweed-silent { color: #64748b !important; opacity: 0.65; }
+    /* Tajweed Coloring Classes (Shaping-Safe Aliases) */
+    .tajweed-madd { color: var(--tj-madd-color) !important; font-weight: normal !important; }
+    .tajweed-ghunnah { color: var(--tj-ghunnah-color) !important; font-weight: normal !important; }
+    .tajweed-ikhfa { color: var(--tj-ikhfa-color) !important; font-weight: normal !important; }
+    .tajweed-qalqalah { color: var(--tj-qalqalah-color) !important; font-weight: normal !important; }
+    .tajweed-iqlab { color: var(--tj-iqlab-color) !important; font-weight: normal !important; }
+    .tajweed-silent { color: var(--tj-silent-color) !important; font-weight: normal !important; }
 
     /* Tab 2: Vers- & Wort-Studio Card Styling & Dedicated Playing Highlight */
     .studio-card {
@@ -1383,24 +1424,7 @@
     .star-badge { color: #f59e0b; margin-left: 3px; font-size: 0.85rem; }
 
     /* Bottom External Stepper matching Image 1:1 */
-    .mushaf-external-footer {
-      max-width: 760px;
-      width: 92%;
-      margin: 14px auto 0;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      gap: 16px;
-      padding: 4px;
-    }
-      margin: 12px auto 0;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      gap: 16px;
-      padding: 4px;
-    }
-    .mushaf-external-footer button {
+        .mushaf-external-footer button {
       background: none;
       border: none;
       color: #64748b;
@@ -2360,11 +2384,11 @@
     }
     [data-quran-ink="medium"] .mushaf-flowing-text,
     [data-quran-ink="medium"] .mushaf-ayah-span {
-      -webkit-text-stroke-width: 0.025em;
+      -webkit-text-stroke-width: 0.008em;
     }
     [data-quran-ink="thick"] .mushaf-flowing-text,
     [data-quran-ink="thick"] .mushaf-ayah-span {
-      -webkit-text-stroke-width: 0.05em;
+      -webkit-text-stroke-width: 0.016em;
     }
 
     /* QuranLoop Dark Theme Mode for Mushaf Page */
@@ -4135,6 +4159,36 @@
       background: rgba(251, 191, 36, 0.6) !important;
     }
 
+  
+    /* ===== STAGE 1 FIX: black-dot glyph, synthetic bold, Tarteel/voice-section typography ===== */
+    /* UthmanicHafs1Ver18 draws U+06DF (small rounded zero, e.g. كَانُوا۟) as a solid black circle.
+       Take ONLY that one mark from Scheherazade New (correct hollow zero); everything else keeps the selected font. */
+    /* Quran fonts have no bold face: font-weight>400 makes the browser smear diacritics into black blobs. */
+    [style*="quran-font"],
+    .tarteel-word-text,
+    .tarteel-verse-inline,
+    .tarteel-verse-inline *,
+    .tarteel-verse-blank *,
+    .tarteel-rosette-icon,
+    .tarteel-stage-verses,
+    .tarteel-stage-verses *,
+    .studio-arabic-text,
+    .mushaf-surah-cartouche-title {
+      font-weight: normal !important;
+    }
+    .tarteel-stage-verses,
+    .tarteel-stage-verses *,
+    .tarteel-bismillah-row,
+    #tarteelSurahArabicTitle,
+    .tarteel-rosette-icon {
+      font-family: var(--quran-font) !important;
+      font-variant-ligatures: common-ligatures contextual;
+      font-feature-settings: "kern" 1, "liga" 1, "clig" 1, "calt" 1, "ccmp" 1, "mark" 1, "mkmk" 1;
+      letter-spacing: normal !important;
+      -webkit-text-stroke-width: 0 !important;
+    }
+    .tarteel-word-unit { margin: 0 1px !important; }
+    .tarteel-stage-verses { word-spacing: 0.04em !important; }
   </style>
 
   <!-- Clean Offline Core Assets (NO query strings) -->
@@ -4145,12 +4199,13 @@
   <script src="tafsir_data.js"></script>
   <script src="tafsir_data_offline.js"></script>
   <script src="quran_kurdish_tafsir.js"></script>
+<script src="v3_ku_data_bridge.js?v=v3_r22"></script>
   <script src="pdf.min.js"></script>
-  <script src="pdf.worker.min.js"></script>
-  <script src="i18n.js?v=20261128_v17_lock"></script>
-  <script src="quran_voice_ai_engine.js?v=20261128_v17_lock"></script>
-  <script src="tafsir_nami_audio_data.js?v=20261128_v17_lock"></script>
-  <script src="app.js?v=20261128_v17_lock"></script>
+  <script src="i18n.js?v=v3_r22"></script>
+  <script src="quran_voice_ai_engine.js?v=v3_r22"></script>
+<script src="quran_asr_engines_v5.js?v=v3_r22"></script>
+  <script src="tafsir_nami_audio_data.js?v=v3_r22"></script>
+  <script src="app.js?v=v3_r22"></script>
 
   <style id="neo3dMasterStyles">
     /* Permanently disable legacy PIN overlay */
@@ -5875,7 +5930,7 @@
         <div id="tarteelMistakesSheetModal" class="tarteel-sheet-backdrop" onclick="closeTarteelMistakesSheet()" style="display: none;">
           <div class="tarteel-sheet-panel" onclick="event.stopPropagation()" style="max-height: 72vh; overflow-y: auto; background: #0f172a; color: #f8fafc; border-top: 1.5px solid rgba(16,185,129,0.4);">
             <div class="tarteel-sheet-handle" style="background: rgba(255,255,255,0.2);"></div>
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <div style="position: sticky; top: 0; z-index: 3; background: #0f172a; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; padding: 2px 0 6px; border-bottom: 1px solid rgba(255,255,255,0.08);">
               <div style="display: flex; align-items: center; gap: 8px;">
                 <div class="tarteel-brain-circle" style="width: 32px; height: 32px; background: linear-gradient(135deg, #10b981, #059669); border-radius: 9px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
                   <i class="fa-solid fa-brain" style="font-size: 0.95rem; color: #fff;"></i>
@@ -5918,6 +5973,9 @@
 
             <button class="tarteel-sheet-cta-btn" onclick="closeTarteelMistakesSheet(); if(!tarteelState.isRecording) startTarteelRecitation();" style="width: 100%; padding: 8px 12px; border-radius: 10px; border: none; background: linear-gradient(135deg, #10b981, #059669); color: #fff; font-weight: 800; font-size: 0.78rem; cursor: pointer; box-shadow: 0 4px 14px rgba(16,185,129,0.4);">
               🎙️ Jetzt mit KI-Fehlererkennung rezitieren
+            </button>
+            <button type="button" onclick="closeTarteelMistakesSheet()" style="width: 100%; margin-top: 7px; padding: 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06); color: #cbd5e1; font-weight: 800; font-size: 0.8rem; cursor: pointer; font-family: inherit;">
+              ✕ Schließen / Zurück
             </button>
           </div>
         </div>
@@ -6002,7 +6060,7 @@
           <span id="hifzStatsText" class="stats-badge">0 Verse auswendig gelernt</span>
 
           <div style="display: flex; gap: 8px;">
-            <button onclick="exportHifzBackup()" class="action-btn" title="Backup deiner gemerkten Verse als JSON herunterladen">
+            <button onclick="exportHifzBackup('json')" class="action-btn" title="Backup deiner gemerkten Verse als JSON herunterladen">
               <i class="fa-solid fa-download"></i> Backup exportieren
             </button>
             <button onclick="importHifzBackupPrompt()" class="action-btn" title="Gesichertes Backup wiederherstellen">
@@ -6047,7 +6105,7 @@
           <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
             <span id="sqPromptBadge" style="font-weight: 800; font-size: 0.84rem; color: #34d399;">🎙️ Startvers:</span>
             <button onclick="playSheikhQuizPromptAudio()" class="neo3d-pill-btn" style="background: rgba(16,185,129,0.22); color: #6ee7b7; border-color: rgba(16,185,129,0.45);">
-              <i class="fa-solid fa-volume-high"></i> Startvers anhören
+              <i class="fa-solid fa-volume-high"></i> <span data-i18n="quiz_play_start">Startvers anhören</span>
             </button>
           </div>
           <div id="sqPromptArabic" onclick="playSheikhQuizPromptAudio()" style="font-family: var(--quran-font); font-size: 1.75rem; line-height: 2.05; color: #fef08a; direction: rtl; text-align: right; padding: 12px; background: rgba(0,0,0,0.3); border-radius: 14px; cursor: pointer;"></div>
@@ -6058,7 +6116,7 @@
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
             <span id="sqTargetBadge" style="font-weight: 800; font-size: 0.84rem; color: #fbbf24;">Wie geht der nächste Vers weiter?</span>
             <button onclick="revealSheikhQuizAnswer()" class="neo3d-pill-btn" style="font-size: 0.74rem; padding: 5px 10px;">
-              <i class="fa-solid fa-eye"></i> Lösung zeigen
+              <i class="fa-solid fa-eye"></i> <span data-i18n="quiz_show_answer">Lösung zeigen</span>
             </button>
           </div>
 
@@ -6070,9 +6128,9 @@
           <!-- Live Spoken Recitation Transcription Display Box -->
           <div id="sqLiveReciteBox" style="display: none; background: rgba(0, 0, 0, 0.45); border: 1.5px solid #10b981; border-radius: 14px; padding: 14px; margin-bottom: 12px; text-align: right; direction: rtl; box-shadow: 0 4px 16px rgba(16, 185, 129, 0.15);">
             <div style="font-size: 0.78rem; color: #34d399; font-weight: 800; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; direction: ltr;">
-              <span id="sqLiveReciteLabel"><i class="fa-solid fa-microphone-lines"></i> Deine Rezitation (Erkannte Wörter):</span>
+              <span id="sqLiveReciteLabel"><i class="fa-solid fa-microphone-lines"></i> <span data-i18n="quiz_live_label">Deine Rezitation (erkannte Wörter):</span></span>
               <span id="sqLiveReciteIndicator" style="font-size: 0.75rem; color: #fef08a; display: flex; align-items: center; gap: 4px;">
-                <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ef4444;"></span> Hört zu...
+                <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ef4444;"></span> <span data-i18n="quiz_listening">Hört zu…</span>
               </span>
             </div>
             <div id="sqLiveSpokenText" style="font-family: var(--quran-font); font-size: 1.45rem; line-height: 2; color: #fef08a; min-height: 38px; text-align: right; direction: rtl; word-break: break-word;">
@@ -6087,14 +6145,14 @@
           <!-- Interactive Action Buttons -->
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;">
             <button id="sqMicBtn" onclick="toggleSheikhQuizMic()" class="neo3d-primary-btn" style="background: linear-gradient(135deg, #10b981, #059669); color: #fff; padding: 11px; font-size: 0.84rem;">
-              <i class="fa-solid fa-microphone"></i> <span>Mit Mikrofon antworten</span>
+              <i class="fa-solid fa-microphone"></i> <span data-i18n="quiz_mic_answer">Mit Mikrofon antworten</span>
             </button>
             <button onclick="playSheikhQuizHelpContinuation()" class="neo3d-primary-btn" style="background: linear-gradient(135deg, #38bdf8, #0284c7); color: #fff; padding: 11px; font-size: 0.84rem;">
-              <i class="fa-solid fa-headphones"></i> <span>Lösung anhören</span>
+              <i class="fa-solid fa-headphones"></i> <span data-i18n="quiz_play_answer">Lösung anhören</span>
             </button>
           </div>
           <button onclick="generateNewSheikhQuestion(true)" class="neo3d-pill-btn" style="width: 100%; padding: 11px; justify-content: center; font-size: 0.88rem;">
-            <i class="fa-solid fa-forward-step"></i> Nächste Frage
+            <i class="fa-solid fa-forward-step"></i> <span data-i18n="quiz_next_btn">Nächste Frage</span>
           </button>
         </div>
       </div>
@@ -7347,6 +7405,22 @@
             </select>
           </div>
 
+          <div id="v3StorageRow" style="display:flex;align-items:center;gap:8px;font-size:0.74rem;color:#94a3b8;margin:8px 0 4px;">
+            <i class="fa-solid fa-hard-drive" style="color:#38bdf8;"></i>
+            <span id="v3StorageText">…</span>
+          </div>
+          <div style="height: 4px; background: rgba(255,255,255,0.08); border-radius: 8px; overflow: hidden; margin-bottom: 10px;">
+            <div id="v3StorageBar" style="height: 100%; width: 0%; background: linear-gradient(90deg,#38bdf8,#10b981); transition: width 0.3s;"></div>
+          </div>
+
+          <div style="margin: 4px 0 12px; padding: 10px 12px; border: 1px solid rgba(255,255,255,0.10); border-radius: 12px; background: rgba(255,255,255,0.03);">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.78rem;color:#cbd5e1;font-weight:700;">
+              <span><i class="fa-solid fa-volume-high" style="color:#fbbf24;"></i> بەهێزکردنی دەنگ</span>
+              <span id="v3BoostLabel" style="color:#fbbf24;">100%</span>
+            </div>
+            <input id="v3BoostSlider" type="range" min="100" max="200" step="10" value="100" style="width:100%;margin-top:6px;accent-color:#fbbf24;cursor:pointer;">
+            <div style="font-size:0.68rem;color:#94a3b8;line-height:1.5;">بۆ دەنگی ئامۆژگاری و فایلی خۆماڵی کاردەکات.</div>
+          </div>
           <div style="height: 8px; background: rgba(255,255,255,0.08); border-radius: 8px; overflow: hidden; margin-bottom: 8px;">
             <div id="offlineDownloadProgressBar" style="height: 100%; width: 0%; background: linear-gradient(90deg, #10b981, #fbbf24); transition: width 0.25s;"></div>
           </div>
@@ -7357,6 +7431,10 @@
           <button id="offlineDownloadStartBtn" type="button" onclick="startOfflineQariDownload()" class="neo3d-primary-btn" style="background: linear-gradient(135deg, #10b981, #059669); color: #fff; padding: 11px;">
             <i class="fa-solid fa-download"></i> <span id="settingsOfflineBtnText">Jetzt für Offline-Nutzung herunterladen</span>
           </button>
+        </div>
+
+        <div style="margin-top: 14px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,0.10); text-align: center; font-size: 0.7rem; color: #64748b;">
+          Quran Karim <b style="color:#6ee7b7;">V3</b> · Build <span id="v3BuildLabel">v3_r13</span> · eigenständige Ausgabe
         </div>
 
       </div>
@@ -7666,17 +7744,19 @@
     </div>
   </div>
 
-  <script src="app_ultimate_extensions.js?v=20261128_v17_lock"></script>
+  <script src="app_ultimate_extensions.js?v=v3_r22"></script>
   <script src="dalail_chapters_data.js"></script>
   <script src="burda_chapters_data.js"></script>
   <script src="dalail_burda_tajweed_data.js"></script>
   <script src="authentic_duas_azkar_data.js"></script>
   <script src="asmaa_allah_data.js"></script>
-  <script src="hujra_lessons_data.js?v=20261128_v17_lock"></script>
-  <script src="hujra_lessons_engine.js?v=20261128_v17_lock"></script>
-  <script src="app_v4_master_overhaul.js?v=20261128_v17_lock"></script>
-  <script src="murajaa_features_engine.js?v=20261128_v17_lock"></script>
-  <script src="pwa_installer.js?v=20261128_v17_lock"></script>
+  <script src="hujra_lessons_data.js?v=v3_r22b"></script>
+  <script src="hujra_lessons_engine.js?v=v3_r22"></script>
+  <script src="app_v4_master_overhaul.js?v=v3_r22"></script>
+  <script src="murajaa_features_engine.js?v=v3_r22"></script>
+  <script src="pwa_installer.js?v=v3_r22"></script>
+  <script src="v3_enhancements.js?v=v3_r22"></script>
+<script src="v3_l10n_runtime.js?v=v3_r22"></script>
   <script>
     window.toggleScreenFitMode = function() {
       const isFull = document.body.classList.contains('screen-fit-full');

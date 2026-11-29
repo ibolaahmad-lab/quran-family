@@ -3,6 +3,12 @@
 AppProfile/
 *.tmp
 *.log
+.env
+.env.*
+!.env.example
+.dev.vars
+backend-worker/.dev.vars
+node_modules/
 TafsirNami_PDFs/*خولا*.pdf
 TafsirNami_PDFs/1 خولا*.pdf
 apply_*.js

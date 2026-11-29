@@ -1,14 +1,12 @@
-// Clear only outdated app caches while preserving Offline Quran AI model ('transformers-cache') & V2 caches
-try {
-  if (window.caches) {
-    caches.keys().then(keys => keys.forEach(k => {
-      if (k !== 'transformers-cache' && !k.includes('v20261128_v17_lock') && !k.startsWith('quran-karim-v2-cache-') && !k.includes('quran-audio')) {
-        caches.delete(k);
-      }
-    }));
-  }
-} catch (e) {}
-﻿/**
+// ============================================================
+// 0. VERSION IDENTITY (V3 — independent line)
+// ============================================================
+const APP_VERSION = window.APP_VERSION = '3.0.0';
+// V3 ISOLATION: cache cleanup is owned exclusively by sw.js ('activate' deletes
+// only superseded quran-karim-v3-cache-* entries). Purging here as well races the
+// service worker and can wipe a freshly precached cache, so app.js never touches
+// CacheStorage. V1 and V2 caches are never touched by either file.
+/**
  * QURAN HIFZ MASTER - PROFESSIONAL ENGINE (app.js)
  * Architecture: Clean, Event-Driven, Fully Offline-Capable
  */
@@ -154,8 +152,8 @@ function getJuzNameArabic(juz) {
   return names[juz] ? `الجزء ${names[juz]}` : `الجزء ${toArDigits(juz)}`;
 }
 
-// Clean Quran Text (strips BOM, mojibake, and normalizes connecting marks across all fonts)
-function cleanArabicText(text) {
+// Clean Quran Display Text (strips BOM & encoding mojibake ONLY; preserves 100% authentic Uthmani orthography including Alef Wasla ٱ)
+function cleanDisplayText(text) {
   if (!text) return '';
   let str = String(text)
     .replace(/\uFEFF/g, '')
@@ -170,17 +168,32 @@ function cleanArabicText(text) {
     } catch (e) {}
   }
 
-  // Universal Quranic Cursive Joining Fix:
-  // In fonts like KFGQPC Uthman Taha, Alef Wasla (\u0671) lacks a medial connecting glyph
-  // which causes preceding connecting letters (بِ, فَ, كَ, وَ, etc.) to detach and render as isolated.
-  // Converting \u0671 to standard Alef (\u0627) when preceded by a connecting letter guarantees
-  // 100% flawless cursive joining across ALL fonts without losing any diacritics.
-  str = str.replace(/([\u0628\u062a\u062b\u062c\u062d\u062e\u0633\u0634\u0635\u0636\u0637\u0638\u0639\u063f\u0641\u0642\u0643\u0644\u0645\u0646\u0647\u064a\u0649\u0640][\u064B-\u065F\u0670]*)\u0671/g, '$1\u0627');
-
   return str.replace(/\s+/g, ' ').trim();
 }
-window.cleanQuranText = cleanArabicText;
-window.cleanArabicText = cleanArabicText;
+const cleanArabicText = cleanDisplayText;
+window.cleanDisplayText = cleanDisplayText;
+window.cleanQuranText = cleanDisplayText;
+window.cleanArabicText = cleanDisplayText;
+
+// Dedicated Normalization ONLY for Search & Voice Matching (never used for rendering Quran text)
+function normalizeForSearch(text) {
+  if (!text) return '';
+  return String(text)
+    .replace(/\uFEFF/g, '')
+    .replace(/\u0670/g, 'ا')
+    .replace(/صلو[ةه]/g, 'صلاه')
+    .replace(/زكو[ةه]/g, 'زكاه')
+    .replace(/حيو[ةه]/g, 'حياه')
+    .replace(/[\u064B-\u065F\u06D6-\u06ED\u06DF\u06E0\u06E2\u06E3\u06E5\u06E6\u06E8\u06EA-\u06ED]/g, '')
+    .replace(/[\u0622\u0623\u0625\u0671]/g, 'ا')
+    .replace(/[\u0649\u064A]/g, 'ي')
+    .replace(/\u0629/g, 'ه')
+    .replace(/\u0640/g, '')
+    .replace(/[\u0600-\u060F\u06DD\u06DE.,/#!$%^&*;:{}=\-_`~()«»۞۩۝]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+window.normalizeForSearch = normalizeForSearch;
 
 // Auto-purge any historical corrupted cache in browser
 try {
@@ -194,11 +207,149 @@ try {
 } catch (e) {}
 
 // Clean Arabic Text Provider & Pure Medina Mushaf Formatter (No letter-splitting intra-word spans, preserves compact cohesive 15-line layout)
+// TAJWEED-ENGINE-BEGIN
+// Rule-based Tajweed colouring. Works on letter CLUSTERS (base letter + all its combining marks),
+// never inserts/removes/changes a character: stripping the tags returns the original text byte-for-byte.
+// Spans differ only by colour (no padding/margin/weight), so Arabic cursive shaping is preserved.
+const TJ_MARKS = /[\u064B-\u065F\u0670\u06DF-\u06E8\u06EA-\u06ED]/;
+const TJ_STANDALONE_SIGN = /[\u06D6-\u06DE\u06E9]/;
+const TJ_LETTER = /[\u0621-\u064A\u0671\u0640\u066E-\u06D3]/;
+const TJ_VOWEL = /[\u064B-\u0651\u0670]/;
+const TJ_QALQALAH = new Set('قطبجد'.split(''));
+const TJ_IKHFA = new Set('تثجدذزسشصضطظفقك'.split(''));
+const TJ_GHUNNA_IDGHAM = new Set(['ي', 'ى', 'ن', 'م', 'و']);
+const TJ_BILA_IDGHAM = new Set(['ل', 'ر']);
+
+function tajweedTokenize(text) {
+  const items = [];
+  for (const ch of String(text)) {
+    const last = items[items.length - 1];
+    if (TJ_MARKS.test(ch) && last && last.type === 'c') {
+      last.text += ch; last.marks += ch;
+    } else if (/\s/.test(ch)) {
+      items.push({ type: 'sp', text: ch });
+    } else if (TJ_STANDALONE_SIGN.test(ch)) {
+      items.push({ type: 'sg', text: ch });
+    } else if (TJ_LETTER.test(ch)) {
+      items.push({ type: 'c', base: ch, text: ch, marks: '', cls: null });
+    } else {
+      items.push({ type: 'o', text: ch });
+    }
+  }
+  return items;
+}
+
+function tajweedNextLetter(items, i) {
+  let crossed = false;
+  for (let j = i + 1; j < items.length; j++) {
+    const it = items[j];
+    if (it.type === 'sp') { crossed = true; continue; }
+    if (it.type === 'sg') continue;
+    if (it.type === 'c') return { item: it, crossed };
+    return null;
+  }
+  return null;
+}
+
+function tajweedClassify(items) {
+  let lastCluster = -1;
+  items.forEach((it, i) => {
+    if (it.type !== 'c') return;
+    lastCluster = i;
+    const b = it.base, m = it.marks;
+    let cls = null;
+    if (m.includes('\u0653')) cls = 'tj-madd';
+    else if ((b === 'ن' || b === 'م') && m.includes('\u0651')) cls = 'tj-ghunnah';
+    else if (TJ_QALQALAH.has(b) && m.includes('\u0652')) cls = 'tj-qalqalah';
+    else if (b === 'ٱ' || m.includes('\u06DF')) cls = 'tj-silent';
+    else {
+      const tanween = /[\u064B-\u064D]/.test(m);
+      const noonSakin = b === 'ن' && !TJ_VOWEL.test(m);
+      const meemSakin = b === 'م' && !TJ_VOWEL.test(m);
+      if (tanween || noonSakin) {
+        const nx = tajweedNextLetter(items, i);
+        if (nx && nx.item.base !== 'ٱ') {
+          const nb = nx.item.base;
+          if (nb === 'ب') cls = 'tj-iqlab';
+          else if (TJ_IKHFA.has(nb)) cls = 'tj-ikhfa';
+          else if (nx.crossed && TJ_GHUNNA_IDGHAM.has(nb)) cls = 'tj-ghunnah';
+          else if (nx.crossed && TJ_BILA_IDGHAM.has(nb)) cls = 'tj-silent';
+        }
+      } else if (meemSakin) {
+        const nx = tajweedNextLetter(items, i);
+        if (nx && nx.item.base !== 'ٱ') {
+          if (nx.item.base === 'ب') cls = 'tj-ikhfa';
+          else if (nx.item.base === 'م') cls = 'tj-ghunnah';
+        }
+      } else if (b === 'ل' && m === '' && i > 0 && items[i - 1].type === 'c' && items[i - 1].base === 'ٱ') {
+        const nx = tajweedNextLetter(items, i);
+        if (nx && !nx.crossed && nx.item.marks.includes('\u0651')) cls = 'tj-silent';
+      }
+    }
+    it.cls = cls;
+  });
+  // Qalqalah at the end of the verse (stopping makes the letter sakin)
+  if (lastCluster >= 0) {
+    const l = items[lastCluster];
+    if (!l.cls && TJ_QALQALAH.has(l.base)) l.cls = 'tj-qalqalah';
+  }
+  return items;
+}
+
+function protectArabicLigatures(items) {
+  // 1. Protect sacred Allah ligature (ٱللَّه / لِلَّه): never split ٱ from للَّه
+  for (let i = 0; i < items.length; i++) {
+    if (items[i].type !== 'c') continue;
+    const c0 = items[i], c1 = items[i + 1], c2 = items[i + 2], c3 = items[i + 3];
+    if (c0.base === 'ٱ' && c1 && c1.type === 'c' && c1.base === 'ل' && c2 && c2.type === 'c' && c2.base === 'ل' && c2.marks.includes('\u0651') && c3 && c3.type === 'c' && (c3.base === 'ه' || c3.base === 'ة')) {
+      c0.cls = null; c1.cls = null; c2.cls = null; c3.cls = null;
+    }
+    // 2. Protect mandatory Lam-Alef ligature (ل + ا/أ/إ/آ/ٱ): keep both clusters in same span class
+    if (c0.base === 'ل' && c1 && c1.type === 'c' && /^[اأإآٱ]$/.test(c1.base)) {
+      if (c1.cls === 'tj-madd') c0.cls = 'tj-madd';
+      else if (c1.cls === 'tj-silent') c1.cls = c0.cls;
+    }
+  }
+  return items;
+}
+
 function applyTajweedMarkup(text) {
   if (!text) return '';
-  return cleanArabicText(text);
+  const clean = cleanArabicText(text);
+  const items = protectArabicLigatures(tajweedClassify(tajweedTokenize(clean)));
+  // Merge adjacent clusters that share the exact same Tajweed class to minimize inline DOM spans
+  let out = '';
+  let activeCls = null;
+  for (const it of items) {
+    const cls = (it.type === 'c') ? (it.cls || null) : null;
+    if (cls !== activeCls) {
+      if (activeCls) out += '</span>';
+      if (cls) out += '<span class="' + cls + '">';
+      activeCls = cls;
+    }
+    out += it.text;
+  }
+  if (activeCls) out += '</span>';
+  return out;
 }
 window.applyTajweedMarkup = applyTajweedMarkup;
+
+function tajweedLegendHtml() {
+  if (!state.tajweedEnabled) return '';
+  const lang = window.currentAppLanguage || localStorage.getItem('quran_app_language') || 'ku';
+  const L = {
+    ku: ['مەد', 'غوننە', 'ئیخفاء', 'قەلقەلە', 'ئیقلاب', 'بێدەنگ / ئیدغامی بێ غوننە'],
+    de: ['Madd', 'Ghunnah', 'Ikhfā’', 'Qalqalah', 'Iqlāb', 'Stumm / Idghām ohne Ghunnah'],
+    en: ['Madd', 'Ghunnah', 'Ikhfa', 'Qalqalah', 'Iqlab', 'Silent / Idgham without Ghunnah']
+  }[lang] || null;
+  const labels = L || ['Madd', 'Ghunnah', 'Ikhfa', 'Qalqalah', 'Iqlab', 'Silent'];
+  const colors = ['--tj-madd-color', '--tj-ghunnah-color', '--tj-ikhfa-color', '--tj-qalqalah-color', '--tj-iqlab-color', '--tj-silent-color'];
+  return `<div class="tajweed-legend" style="max-width:720px;width:94%;margin:0 auto 8px;display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:center;font-size:0.74rem;color:#334155;">${
+    labels.map((t, i) => `<span style="display:inline-flex;align-items:center;gap:4px;"><i style="width:10px;height:10px;border-radius:50%;background:var(${colors[i]});display:inline-block;"></i>${t}</span>`).join('')
+  }</div>`;
+}
+window.tajweedLegendHtml = tajweedLegendHtml;
+// TAJWEED-ENGINE-END
 
 function toggleTajweed() {
   state.tajweedEnabled = !state.tajweedEnabled;
@@ -221,6 +372,8 @@ function toggleTajweed() {
     tbBtn.style.color = state.tajweedEnabled ? '#ffffff' : '#6ee7b7';
     tbBtn.style.borderColor = state.tajweedEnabled ? '#34d399' : 'rgba(16,185,129,0.35)';
   }
+  try { localStorage.setItem('quran_tajweed_enabled', state.tajweedEnabled ? '1' : '0'); } catch (e) {}
+  if (state.activeTab === 'mushaf' && typeof renderInteractiveMushaf === 'function') renderInteractiveMushaf();
   showToast(state.tajweedEnabled ? '🎨 دۆخی تەجوید لە مەسحەفدا چالاککرا' : '📖 دەقی سادەی عوسمانی چالاککرا');
 }
 window.toggleTajweed = toggleTajweed;
@@ -601,8 +754,9 @@ function renderInteractiveMushaf() {
       <div class="mushaf-header-juz-tag">${getJuzNameArabic(juz)}</div>
     </div>
 
+    ${tajweedLegendHtml()}
     <!-- Medina Mushaf Page Card Framed by King Fahd Geometric Border -->
-    <div id="mushafPageCard" class="mushaf-page-card mushaf-theme-cream">
+    <div id="mushafPageCard" class="mushaf-page-card mushaf-theme-${(localStorage.getItem('userMushafPalette') || 'cream')}">
       <div class="mushaf-inner-frame">
   `;
 
@@ -662,6 +816,14 @@ function renderInteractiveMushaf() {
       </div>
     </div>
   `;
+
+  if (state.tarteelHifzActive) {
+    const hiddenCount = (verses || []).filter((v, i) => !state.revealedAyahs || !state.revealedAyahs[i]).length;
+    html += '<div style="position: sticky; bottom: 6px; margin: 8px auto 0; max-width: 520px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 7px 12px; border-radius: 12px; background: rgba(15,23,42,0.92); border: 1px solid rgba(16,185,129,0.45); color: #e2e8f0; font-size: 0.74rem; font-weight: 700; z-index: 5; box-shadow: 0 6px 20px rgba(0,0,0,0.4);">' +
+      '<span>🙈 <b style="color:#34d399;">' + hiddenCount + '</b> ئایەت شاردراوەتەوە</span>' +
+      '<button onclick="toggleTarteelHifz()" style="padding: 4px 10px; border-radius: 8px; border: none; background: #10b981; color: #042f2e; font-weight: 900; font-size: 0.72rem; cursor: pointer; font-family: inherit;">پیشاندانی هەموو</button>' +
+    '</div>';
+  }
 
   stage.innerHTML = html;
   highlightActiveAyah();
@@ -1009,8 +1171,9 @@ function renderWordStudio() {
 
     let wbwSectionHtml = '';
     if (state.wordStudioMode === 'wbw') {
+      const glossSource = (curLang === 'ku') ? (v.ku || '') : (curLang === 'en' ? (v.en || '') : v.de);
       const pairs = (typeof getWordByWordPairs === 'function') 
-        ? getWordByWordPairs(v.surahNum, v.num, v.ar, v.de) 
+        ? getWordByWordPairs(v.surahNum, v.num, v.ar, glossSource) 
         : [];
       const wbwHtml = (typeof renderWordByWordHtml === 'function') 
         ? renderWordByWordHtml(pairs, `${v.surahNum}-${v.num}`) 
@@ -1035,7 +1198,7 @@ function renderWordStudio() {
       isKuClass = 'kurdish-text';
     } else if (curLang === 'en') {
       transLabel = '<i class="fa-solid fa-book-quran"></i> Translation (English):';
-      transText = v.en || v.de || '—';
+      transText = v.en || '<span style="color: #94a3b8; font-style: italic;">English translation not yet available.</span>';
     }
 
     const repKey = `${v.surahNum}:${v.num}`;
@@ -1779,7 +1942,12 @@ function renderHifzArchive() {
       </div>
 
       <div class="studio-translation-box">
-        <div class="studio-translation-text">${v.de || ''}</div>
+        <div class="studio-translation-text">${(function () {
+          const l = localStorage.getItem('quran_app_language') || 'ku';
+          if (l === 'en') return v.en || '<span style="color: #94a3b8; font-style: italic;">English translation not yet available.</span>';
+          if (l === 'ku') return ((typeof KURDISH_TAFSIR_DATA !== 'undefined' && KURDISH_TAFSIR_DATA[v.surahNum] && KURDISH_TAFSIR_DATA[v.surahNum][v.num]) || v.ku || v.de || '');
+          return v.de || '';
+        })()}</div>
       </div>
     `;
     container.appendChild(card);
@@ -1787,63 +1955,149 @@ function renderHifzArchive() {
   updateDockDisplay();
 }
 
-function exportHifzBackup(format) {
+function exportHifzBackup(format = 'json') {
+  const fmt = String(format || 'json').toLowerCase();
   const list = getAllMemorizedVerses();
-  if (list.length === 0) {
-    showToast("Keine Verse zum Exportieren vorhanden.");
+  let bookmarks = [];
+  try {
+    bookmarks = JSON.parse(localStorage.getItem('quran_bookmarks_v3') || '[]');
+    if (!Array.isArray(bookmarks)) bookmarks = [];
+  } catch (e) {
+    bookmarks = [];
+  }
+
+  if (list.length === 0 && bookmarks.length === 0) {
+    showToast("Keine Verse oder Lesezeichen zum Exportieren vorhanden.");
     return;
   }
+
   let content = '';
   let filename = `Quran_Hifz_Backup_${Date.now()}`;
-  let mimeType = 'text/plain';
+  let mimeType = 'text/plain;charset=utf-8';
 
-  if (format === 'json') {
-    content = JSON.stringify(list, null, 2);
+  if (fmt === 'json') {
+    const payload = {
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      memorized: list,
+      bookmarks: bookmarks
+    };
+    content = JSON.stringify(payload, null, 2);
     filename += '.json';
-    mimeType = 'application/json';
+    mimeType = 'application/json;charset=utf-8';
   } else {
     content = list.map(m => {
       const verses = getVersesForSurah(m.surahNum);
       const match = verses.find(v => v.num === m.num);
-      return `Sure ${m.surahNum}, Vers ${m.num}\n${match ? match.ar : ''}\n${match ? match.de : ''}\n--------------------`;
+      return `Sure ${m.surahNum}, Vers ${m.num}\n${match ? match.ar : ''}\n${match ? (match.de || '') : ''}\n--------------------`;
     }).join('\n\n');
     filename += '.txt';
   }
 
   const blob = new Blob([content], { type: mimeType });
+  const objUrl = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
+  a.href = objUrl;
   a.download = filename;
+  document.body.appendChild(a);
   a.click();
-  showToast(`Sicherung erfolgreich als ${format.toUpperCase()} heruntergeladen! 📁`);
+  document.body.removeChild(a);
+  setTimeout(() => {
+    try { URL.revokeObjectURL(objUrl); } catch (e) {}
+  }, 1500);
+  showToast(`Sicherung erfolgreich als ${fmt.toUpperCase()} heruntergeladen! 📁`);
 }
+window.exportHifzBackup = exportHifzBackup;
 
 function importHifzBackup(event) {
-  const file = event.target.files[0];
+  const file = event && event.target && event.target.files ? event.target.files[0] : null;
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = function(e) {
+  reader.onload = function (e) {
     try {
-      const data = JSON.parse(e.target.result);
-      if (Array.isArray(data)) {
-        data.forEach(m => {
-          if (m.surahNum && m.num) {
-            const key = `hifz_${m.surahNum}`;
-            const cur = JSON.parse(localStorage.getItem(key) || '{}');
-            cur[m.num] = true;
-            localStorage.setItem(key, JSON.stringify(cur));
+      const parsed = JSON.parse(e.target.result);
+      let memItems = [];
+      let bmItems = [];
+
+      if (Array.isArray(parsed)) {
+        // Legacy v1 array backup format
+        memItems = parsed;
+      } else if (parsed && typeof parsed === 'object') {
+        if (Array.isArray(parsed.memorized)) memItems = parsed.memorized;
+        if (Array.isArray(parsed.bookmarks)) bmItems = parsed.bookmarks;
+      } else {
+        throw new Error('Unsupported backup format');
+      }
+
+      let restoredCount = 0;
+      memItems.forEach(m => {
+        const sNum = parseInt(m && (m.surahNum || m.surah), 10);
+        const aNum = parseInt(m && (m.num || m.ayah), 10);
+        if (sNum >= 1 && sNum <= 114 && aNum >= 1) {
+          const key = `hifz_${sNum}`;
+          let cur = {};
+          try { cur = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (_) {}
+          cur[aNum] = true;
+          localStorage.setItem(key, JSON.stringify(cur));
+          restoredCount++;
+        }
+      });
+
+      if (bmItems.length > 0) {
+        let existingBm = [];
+        try {
+          existingBm = JSON.parse(localStorage.getItem('quran_bookmarks_v3') || '[]');
+          if (!Array.isArray(existingBm)) existingBm = [];
+        } catch (_) {
+          existingBm = [];
+        }
+        const seen = new Set(existingBm.map(b => `${b.surah}:${b.ayah || 1}`));
+        bmItems.forEach(b => {
+          const sNum = parseInt(b && (b.surah || b.surahNum), 10);
+          const aNum = parseInt(b && (b.ayah || b.num || 1), 10);
+          if (sNum >= 1 && sNum <= 114 && aNum >= 1) {
+            const k = `${sNum}:${aNum}`;
+            if (!seen.has(k)) {
+              seen.add(k);
+              existingBm.push({
+                surah: sNum,
+                ayah: aNum,
+                section: b.section || 'Muṣḥaf',
+                arabic: b.arabic || '',
+                date: b.date || new Date().toLocaleDateString()
+              });
+            }
+            restoredCount++;
           }
         });
-        showToast(`${data.length} Verse erfolgreich wiederhergestellt! ⭐`);
-        updateHifzCounter();
-        renderHifzArchive();
+        localStorage.setItem('quran_bookmarks_v3', JSON.stringify(existingBm));
       }
+
+      showToast(`${restoredCount} Einträge erfolgreich wiederhergestellt! ⭐`);
+      if (typeof updateHifzCounter === 'function') updateHifzCounter();
+      if (typeof window.renderHifzArchive === 'function') window.renderHifzArchive();
+      else if (typeof renderHifzArchive === 'function') renderHifzArchive();
     } catch (err) {
-      showToast("Ungültiges Dateiformat. Bitte eine .json-Datei wählen.");
+      showToast("Ungültiges Dateiformat. Bitte eine gültige .json-Sicherung wählen.");
     }
   };
   reader.readAsText(file);
 }
+window.importHifzBackup = importHifzBackup;
+
+function importHifzBackupPrompt() {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = '.json,application/json';
+  inp.style.display = 'none';
+  inp.onchange = function (ev) {
+    importHifzBackup(ev);
+    if (inp.parentNode) inp.parentNode.removeChild(inp);
+  };
+  document.body.appendChild(inp);
+  inp.click();
+}
+window.importHifzBackupPrompt = importHifzBackupPrompt;
 
 // ============================================================
 // 10. TAB 6: DEDICATED REPETITION STUDIO (MURĀDSCHA'AH)
@@ -1919,7 +2173,16 @@ function renderRepetitionDisplay() {
   }
 
   const deText = document.getElementById('repGermanDisplay');
-  if (deText) deText.textContent = v.de || '';
+  if (deText) {
+    const repLang = localStorage.getItem('quran_app_language') || 'ku';
+    if (repLang === 'en') {
+      deText.textContent = v.en || 'English translation not yet available.';
+    } else if (repLang === 'ku') {
+      deText.textContent = (typeof KURDISH_TAFSIR_DATA !== 'undefined' && KURDISH_TAFSIR_DATA[v.surahNum] && KURDISH_TAFSIR_DATA[v.surahNum][v.num]) || v.ku || v.de || '';
+    } else {
+      deText.textContent = v.de || '';
+    }
+  }
 
   const surahTitle = document.getElementById('repSurahTitle');
   if (surahTitle) surahTitle.textContent = `Sure ${v.surahNum} · Vers ${v.num}`;
@@ -3523,7 +3786,9 @@ function changeMushafPalette(paletteName) {
   localStorage.setItem('userMushafPalette', paletteName);
   const sel = document.getElementById('mushafPaletteSelect');
   if (sel) sel.value = paletteName;
-  showToast(`Muṣḥaf-Farbe: ${paletteName} aktiviert 📖`);
+  const _palNames = { cream: 'کرێمی', dark: 'تاریک', sepia: 'سێپیا', white: 'سپی', green: 'سەوز' };
+  const _isKuUi = !['de'].includes((window.quran_app_language || localStorage.getItem('quran_app_language') || 'ku'));
+  showToast(_isKuUi ? (`ڕەنگی موسحەف: ${_palNames[paletteName] || paletteName} چالاک کرا 📖`) : `Muṣḥaf-Farbe: ${paletteName} aktiviert 📖`);
 }
 
 function initThemePreferences() {
@@ -4054,20 +4319,20 @@ function setQuranFont(fontName) {
     if (el) el.classList.toggle('active', k === fontName);
   });
 
-  // Apply to :root dynamically - Guarantees 100% flawless cursive joining across every font option
+  // Apply authentic selected font family to :root dynamically
   let fontStack = '';
   if (fontName === 'KFGQPC Uthman Taha Naskh') {
-    fontStack = `'Amiri Quran', 'Scheherazade New', serif`;
+    fontStack = `'KFGQPC Uthman Taha Naskh', 'Scheherazade New', 'Amiri Quran', serif`;
   } else if (fontName === 'Amiri Quran') {
     fontStack = `'Amiri Quran', 'Scheherazade New', serif`;
   } else if (fontName === 'UthmanicHafs') {
-    fontStack = `'Scheherazade New', 'Amiri Quran', serif`;
+    fontStack = `'UthmanicHafs', 'KFGQPC Uthman Taha Naskh', 'Scheherazade New', 'Amiri Quran', serif`;
   } else if (fontName === 'Scheherazade New') {
     fontStack = `'Scheherazade New', 'Amiri Quran', serif`;
   } else if (fontName === 'IndoPak') {
     fontStack = `'IndoPak', 'Amiri Quran', serif`;
   } else {
-    fontStack = `'${fontName}', 'Amiri Quran', serif`;
+    fontStack = `'${fontName}', 'UthmanicHafs', 'Amiri Quran', serif`;
   }
 
   document.documentElement.style.setProperty('--quran-font', fontStack);
@@ -4278,12 +4543,14 @@ function getVolForSurah(sNum) {
 function openTafsirNamiPdfModal(vol, page) {
   window.currentDedicatedNamiVol = vol || 1;
   window.currentDedicatedNamiPage = page || 1;
+  window.currentNamiDisplayMode = 'pdf';
   window.switchMainTab('tafsirPdf');
 }
 window.openTafsirNamiPdfModal = openTafsirNamiPdfModal;
 
 function openTafsirNamiPdfModalForSurah(surahNum) {
   var sNum = parseInt(surahNum, 10) || (window.state && window.state.tafsirSurah) || 1;
+  window.currentNamiDisplayMode = 'pdf';
   window.switchMainTab('tafsirPdf');
   setTimeout(function() {
     if (typeof window.onDedicatedNamiSurahChanged === 'function') window.onDedicatedNamiSurahChanged(sNum);
@@ -4471,16 +4738,14 @@ function toggleNamiPdfFullscreen() {
 window.toggleNamiPdfFullscreen = toggleNamiPdfFullscreen;
 
 // ============================================================
-// FAMILY PIN LOCK GATEWAY (PIN: 8897)
-// ============================================================
 // PRIVATE 9-DIGIT CRYPTOGRAPHIC ACCESS GATEWAY
 // ============================================================
 const PIN_LENGTH = 9;
 const PIN_SALT = 'qkm_gate_salt_9d7e2a41c8b3';
 const EXPECTED_SESSION_HASH = '9d7c71d1e41f34734bb93d2934bf9913dc6cdc12c2016e08862f03baf153df04';
-const ACCESS_STORAGE_KEY = 'quran_access_token_v2';
-const LOCKOUT_UNTIL_KEY = 'quran_lock_cooldown_until';
-const LOCKOUT_FAILS_KEY = 'quran_lock_fail_count';
+const ACCESS_STORAGE_KEY = 'quran_access_token_v3';
+const LOCKOUT_UNTIL_KEY = 'quran_lock_cooldown_until_v3';
+const LOCKOUT_FAILS_KEY = 'quran_lock_fail_count_v3';
 let enteredPin = '';
 
 const SHA256_K = new Uint32Array([
@@ -4572,15 +4837,30 @@ function normalizePinDigit(rawChar) {
   const ch = String(rawChar);
   const code = ch.charCodeAt(0);
   if (code >= 48 && code <= 57) return ch;
-  if (code >= 0x0660 && code <= 0x0669) return String(code - 0x0660);
-  if (code >= 0x06F0 && code <= 0x06F9) return String(code - 0x06F0);
+  if (code >= 0x0660 && code <= 0x0669) return String(code - 0x0660); // Eastern Arabic ٠-٩
+  if (code >= 0x06F0 && code <= 0x06F9) return String(code - 0x06F0); // Persian/Kurdish ۰-۹
   return '';
+}
+
+// v3: local-only end-to-end test unlock. Never active on a public host.
+function isV3DevUnlock() {
+  try {
+    const h = location.hostname;
+    if (h !== 'localhost' && h !== '127.0.0.1' && h !== '::1') return false;
+    return new URLSearchParams(location.search).get('devtest') === '1';
+  } catch (e) { return false; }
 }
 
 function checkPinAuth() {
   try { localStorage.removeItem('quran_family_unlocked'); } catch (e) {}
   const overlay = document.getElementById('familyLockScreen');
   if (!overlay) return;
+  if (isV3DevUnlock()) {
+    document.body.classList.remove('app-locked');
+    overlay.style.display = 'none';
+    console.info('[V3] local dev unlock active');
+    return;
+  }
   let savedToken = '';
   try { savedToken = localStorage.getItem(ACCESS_STORAGE_KEY) || ''; } catch (e) {}
   if (isStoredTokenValid(savedToken)) {
@@ -5434,6 +5714,9 @@ function openAppSettingsModal() {
   if (m) m.style.display = 'flex';
   if (typeof window.populateOfflineSurahsDropdown === 'function') {
     window.populateOfflineSurahsDropdown();
+  }
+  if (typeof window.v3RefreshStorageInfo === 'function') {
+    window.v3RefreshStorageInfo();
   }
 }
 window.openAppSettingsModal = openAppSettingsModal;

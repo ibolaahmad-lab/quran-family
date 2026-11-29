@@ -819,7 +819,9 @@ function renderDedicatedTajweed() {
 // 9. DEDICATED PANE 2: QURAN DICTIONARY
 // ============================================================
 function renderDedicatedDictionary(query) {
-  const container = document.getElementById('dictionaryWordsDedicatedContainer');
+  const container = document.getElementById('dictionaryDedicatedContainer') ||
+                    document.getElementById('dictionaryWordsDedicatedContainer') ||
+                    document.getElementById('quranDictionaryListContainer');
   if (!container) return;
 
   const q = (query || '').toLowerCase().trim();
@@ -846,7 +848,9 @@ function renderDedicatedDictionary(query) {
   }
 
   container.innerHTML = filtered.map(w => {
-    const meaning = lang === 'ku' ? w.ku : (lang === 'en' ? w.en : w.de);
+    const meaning = lang === 'ku'
+      ? (w.ku || w.de)
+      : (lang === 'en' ? (w.en || '<span style="color: #94a3b8; font-style: italic;">English translation not yet available.</span>') : w.de);
     return `
       <div style="background: rgba(18, 14, 11, 0.88); border: 1px solid rgba(229, 184, 76, 0.2); border-radius: 14px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; transition: all 0.2s; box-shadow: 0 4px 12px rgba(0,0,0,0.25);">
         <div>
@@ -1164,7 +1168,9 @@ function renderDedicatedDhikr() {
     arEl.textContent = d.arabic;
   }
   if (transEl) {
-    transEl.textContent = lang === 'ku' ? (d.ku || d.de) : (lang === 'en' ? (d.en || d.de) : d.de);
+    transEl.textContent = lang === 'ku'
+      ? (d.ku || d.de)
+      : (lang === 'en' ? (d.en || 'English translation not yet available.') : d.de);
   }
   if (countEl) countEl.textContent = currentDhikrCounter;
   if (targetEl) targetEl.textContent = `/ ${d.targetCount || 3}`;
@@ -2372,9 +2378,58 @@ function toggleTarteelRecitation() {
 }
 window.toggleTarteelRecitation = toggleTarteelRecitation;
 
+// When the reciter moves on to a later ayah while the aligner is still pinned to
+// an earlier one, detect the jump from the spoken words instead of freezing.
+function v3ScoreVerseForTokens(verse, tokens) {
+  const { normWords } = getCleanTarteelVerseParts(verse);
+  if (!normWords || !normWords.length || !tokens || !tokens.length) return 0;
+  const set = new Set(normWords);
+  const seen = new Set();
+  for (const t of tokens) {
+    if (set.has(t)) seen.add(t);
+  }
+  return seen.size / normWords.length;
+}
+
+function v3GuessSpokenVerse(tokens) {
+  const verses = getTarteelVersesForPage(tarteelState.page) || [];
+  let best = null;
+  for (const v of verses) {
+    const s = v3ScoreVerseForTokens(v, tokens);
+    if (!best || s > best.score) best = { verse: v, score: s };
+  }
+  return best;
+}
+
+// V3.2 — near-complete healing. Reciters usually stop right before the ayah-end
+// marker; if the last one or two words are not recognised the cursor used to stay
+// pinned there forever ("stuck at the circled marker"). These helpers finish the
+// ayah instead of freezing.
+let v3AyahSilenceTimer = null;
+function v3ClearAyahSilenceTimer() {
+  if (v3AyahSilenceTimer) { clearTimeout(v3AyahSilenceTimer); v3AyahSilenceTimer = null; }
+}
+function v3ArmAyahSilenceHeal(targetV, totalWords, rawText) {
+  v3ClearAyahSilenceTimer();
+  if (!targetV || !totalWords || totalWords < 3) return;
+  const key = targetV.surahNum + ':' + targetV.num;
+  v3AyahSilenceTimer = setTimeout(() => {
+    v3AyahSilenceTimer = null;
+    if (!tarteelState.isRecording) return;
+    if ((tarteelState.surah + ':' + tarteelState.targetAyah) !== key) return;
+    const revealed = tarteelState.revealedWords[key] || 0;
+    const remaining = totalWords - revealed;
+    // 1–2 words left is the classic "stopped at the ayah-end marker" case.
+    if (revealed < 2 || remaining < 1 || remaining > 2) return;
+    tarteelState.revealedWords[key] = totalWords;
+    updateProgressiveWordDOM(targetV.surahNum, targetV.num, revealed, totalWords);
+    onAyahSuccessfullyRecognized(targetV, rawText || '');
+  }, 8500);
+}
+
 // Unified Stateful Delta-Token Stream Handler (Groq Whisper, Tarteel Offline WASM & Google Live)
 function feedTarteelDeltaTokens(deltaTokens, rawDisplayText) {
-  if (!tarteelState.isRecording) return;
+  if (!tarteelState.isRecording && !window._qvai_flushing) return;
   if (!deltaTokens || deltaTokens.length === 0) return;
 
   const liveText = document.getElementById('tarteelSpeechLiveText');
@@ -2418,6 +2473,7 @@ function feedTarteelDeltaTokens(deltaTokens, rawDisplayText) {
       tarteelState.revealedWords[targetKey] = res.matchedWords;
       playTarteelTone('wordSuccess');
       updateProgressiveWordDOM(targetV.surahNum, targetV.num, currentRevealed, res.matchedWords);
+      v3ArmAyahSilenceHeal(targetV, res.totalWords, rawDisplayText);
     }
 
     if (scoreBadge) {
@@ -2434,6 +2490,45 @@ function feedTarteelDeltaTokens(deltaTokens, rawDisplayText) {
       }
       tokensQueue = carryTokens;
     } else {
+      // No word progress on the pinned ayah: if the reciter clearly moved on to a
+      // LATER verse, follow them instead of staying locked on the old target.
+      const guess = v3GuessSpokenVerse(tokensQueue);
+      if (guess && guess.score >= 0.6) {
+        const sameTarget = (guess.verse.num === targetV.num && guess.verse.surahNum === targetV.surahNum);
+        const targetScore = v3ScoreVerseForTokens(targetV, tokensQueue);
+        if (!sameTarget && targetScore <= 0.35) {
+          tarteelState.surah = guess.verse.surahNum;
+          tarteelState.targetAyah = guess.verse.num;
+          tarteelAlignedKey = '';
+          syncTarteelAlignerToTarget(true);
+          onAyahSuccessfullyRecognized(guess.verse, rawDisplayText || tokensQueue.join(' '));
+          if (tarteelState.isRecording && tarteelState.reciteMode === 'continuous') {
+            tokensQueue = [];
+            continue;
+          }
+        }
+      }
+
+      // Nearly finished (1–2 words left) but the stream only repeats words we
+      // already matched: count consecutive stalls and close the ayah so the
+      // highlighter can move on instead of freezing on the ayah-end marker.
+      const remainingWords = res.totalWords - res.matchedWords;
+      if (res.matchedWords >= 2 && remainingWords >= 1 && remainingWords <= 2) {
+        tarteelState._nearStall = tarteelState._nearStall || {};
+        tarteelState._nearStall[targetKey] = (tarteelState._nearStall[targetKey] || 0) + 1;
+        if (tarteelState._nearStall[targetKey] >= 3) {
+          delete tarteelState._nearStall[targetKey];
+          v3ClearAyahSilenceTimer();
+          tarteelState.revealedWords[targetKey] = res.totalWords;
+          updateProgressiveWordDOM(targetV.surahNum, targetV.num, res.matchedWords, res.totalWords);
+          onAyahSuccessfullyRecognized(targetV, rawDisplayText || tokensQueue.join(' '));
+          if (tarteelState.reciteMode === 'single' || !tarteelState.isRecording) break;
+          tokensQueue = [];
+          continue;
+        }
+      } else if (tarteelState._nearStall) {
+        delete tarteelState._nearStall[targetKey];
+      }
       break;
     }
   }
@@ -2453,6 +2548,7 @@ window.processTarteelSpokenText = function(text) {
 
 function startTarteelRecitation() {
   tarteelState.isRecording = true;
+  tarteelState.userStopped = false;
   tarteelState.isPacingPause = false;
   tarteelState.timerSeconds = 0;
   tarteelState.ignoreSpeechBeforeTime = 0;
@@ -2542,7 +2638,8 @@ function onAyahSuccessfullyRecognized(targetV, spoken) {
   const curIdx = verses.findIndex(v => v.num === targetV.num && v.surahNum === targetV.surahNum);
 
   if (tarteelState.reciteMode === 'single') {
-    stopTarteelRecitation();
+    tarteelState.userStopped = false;
+    stopTarteelRecitation(true);
     if (curIdx >= 0 && curIdx < verses.length - 1) {
       tarteelState.targetAyah = verses[curIdx + 1].num;
       tarteelState.surah = verses[curIdx + 1].surahNum;
@@ -2555,6 +2652,14 @@ function onAyahSuccessfullyRecognized(targetV, spoken) {
     if (typeof showToast === 'function') {
       showToast(getTarteelText('matchSuccess', targetV.num));
     }
+    // Auto-continue: single-verse mode used to stop the microphone after every
+    // ayah, so recitation appeared to freeze mid-session. Resume listening by
+    // itself unless the user pressed stop.
+    setTimeout(() => {
+      if (!tarteelState.isRecording && !tarteelState.userStopped && tarteelState.reciteMode === 'single') {
+        startTarteelRecitation();
+      }
+    }, 900);
   } else {
     // Mode 2: Continuous (Default!) -> Advance targetAyah IMMEDIATELY with ZERO deaf pause so next ayah words are never dropped!
     if (curIdx >= 0 && curIdx < verses.length - 1) {
@@ -2592,7 +2697,8 @@ function onAyahRecitationMistake(targetV, spoken, accuracyPct) {
   }
 }
 
-function stopTarteelRecitation() {
+function stopTarteelRecitation(autoStopped) {
+  if (!autoStopped) tarteelState.userStopped = true;
   tarteelState.isRecording = false;
   tarteelState.isPacingPause = false;
 
@@ -2696,6 +2802,17 @@ function renderTarteelMushafPage() {
     return;
   }
 
+  // The remembered target must exist on the visible page, otherwise nothing is
+  // ever highlighted and the aligner waits on an ayah that is no longer shown
+  // (this is what made recognition look "locked" after changing page/surah).
+  const targetOnPage = verses.some(v => v.num === tarteelState.targetAyah && v.surahNum === tarteelState.surah);
+  if (!targetOnPage) {
+    tarteelState.surah = verses[0].surahNum;
+    tarteelState.targetAyah = verses[0].num;
+    tarteelAlignedKey = '';
+    if (typeof syncTarteelAlignerToTarget === 'function') syncTarteelAlignerToTarget(true);
+  }
+
   const firstV = verses[0];
   const curSurahId = (firstV && firstV.surahNum) ? firstV.surahNum : (tarteelState.surah || 1);
   tarteelState.surah = curSurahId;
@@ -2739,7 +2856,7 @@ function renderTarteelMushafPage() {
     if (isFullyRevealed) {
       const cleanAr = (typeof cleanArabicText === 'function') ? cleanArabicText(displayWords.join(' ')) : displayWords.join(' ');
       html += `
-        <span class="tarteel-verse-inline ${isTarget ? 'active-target' : ''}" onclick="selectTarteelTargetAyah(${v.surahNum}, ${v.num})" title="Vers ${v.num}" style="${isTarget ? 'color: #059669; font-weight: 900;' : ''}">
+        <span class="tarteel-verse-inline ${isTarget ? 'active-target' : ''}" onclick="selectTarteelTargetAyah(${v.surahNum}, ${v.num})" title="Vers ${v.num}" style="${isTarget ? 'color: #059669;' : ''}">
           ${cleanAr}
           <span class="tarteel-rosette-icon" style="color: #059669; font-weight: 800;">۝${rosetteAr}</span>
         </span>
@@ -2754,7 +2871,7 @@ function renderTarteelMushafPage() {
 
         wordsHtml += `
           <span id="tarteelWord_${v.surahNum}_${v.num}_${wIdx}" class="tarteel-word-unit ${isWordRevealed ? 'revealed' : 'hidden'}" style="display: inline-block; margin: 0 2px; vertical-align: middle;">
-            <span class="tarteel-word-text" style="display: ${isWordRevealed ? 'inline' : 'none'}; color: #059669; font-weight: 900; font-size: 1.35rem; line-height: 2;">${cleanW}</span>
+            <span class="tarteel-word-text" style="display: ${isWordRevealed ? 'inline' : 'none'}; color: #059669; font-weight: normal; font-size: 1.35rem; line-height: 2;">${cleanW}</span>
             <span class="tarteel-word-dash" style="display: ${isWordRevealed ? 'none' : 'inline-block'}; width: ${dashWidth}px; height: 16px; border-bottom: ${isNextExpected ? '2.5px solid #10b981' : '1.8px dashed #94a3b8'};"></span>
           </span>
         `;

@@ -95,7 +95,10 @@ const EXACT_WBW_MAP = {
  */
 function getWordByWordPairs(surahNum, ayahNum, ayahAr, ayahDe) {
   const key = `${surahNum}:${ayahNum}`;
-  if (EXACT_WBW_MAP[key]) {
+  // The static map below is German only. For every other UI language the glosses are
+  // derived from the meaning text handed in by the caller (Kurdish, English, ...).
+  const glossLang = (typeof window !== 'undefined' && window.V3_GLOSS_LANG) || 'de';
+  if (glossLang === 'de' && EXACT_WBW_MAP[key]) {
     return EXACT_WBW_MAP[key].map((item, idx) => ({
       ar: item.ar,
       de: item.de,
