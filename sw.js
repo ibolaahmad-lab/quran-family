@@ -1,9 +1,9 @@
-﻿// Service Worker — Quran Karim V3 (independent line)
+// Service Worker — Quran Karim V3 (independent line)
 // Isolation rules:
 //   1. Only requests inside this app's own folder are handled.
 //   2. Only V3 caches are created or purged. V1/V2 caches are never touched.
 const APP_ROOT = new URL('./', self.location).pathname; // e.g. /quran-v3/ or /
-const CACHE_NAME = 'quran-karim-v3-cache-v3_r23';
+const CACHE_NAME = 'quran-karim-v3-cache-v3_r24';
 const V3_PREFIX = 'quran-karim-v3-cache-';
 const PRECACHE_ASSETS = [
   './',
@@ -21,29 +21,31 @@ const PRECACHE_ASSETS = [
   './quran_kurdish_tafsir.js',
   './pdf.min.js',
   './pdf.worker.min.js',
-  './i18n.js?v=v3_r23',
-  './quran_voice_ai_engine.js?v=v3_r23',
-  './quran_asr_engines_v5.js?v=v3_r23',
-  './quran_asr_small_worker.js?v=v3_r23',
-  './quran_asr_fbank.js?v=v3_r23',
+  './i18n.js?v=v3_r24',
+  './quran_voice_ai_engine.js?v=v3_r24',
+  './quran_asr_engines_v5.js?v=v3_r24',
+  './quran_asr_small_worker.js?v=v3_r24',
+  './quran_asr_fbank.js?v=v3_r24',
   './vendor/ort/ort.wasm.min.js',
-  './quran_offline_whisper_worker.js?v=v3_r23',
-  './tafsir_nami_audio_data.js?v=v3_r23',
-  './app.js?v=v3_r23',
-  './app_ultimate_extensions.js?v=v3_r23',
+  './quran_offline_whisper_worker.js?v=v3_r24',
+  './tafsir_nami_audio_data.js?v=v3_r24',
+  './sana_skala_data.js?v=v3_r24',
+  './sana_skala_ui.js?v=v3_r24',
+  './app.js?v=v3_r24',
+  './app_ultimate_extensions.js?v=v3_r24',
   './dalail_chapters_data.js',
   './burda_chapters_data.js',
   './dalail_burda_tajweed_data.js',
   './authentic_duas_azkar_data.js',
   './asmaa_allah_data.js',
-  './hujra_lessons_data.js?v=v3_r23',
-  './hujra_lessons_engine.js?v=v3_r23',
-  './app_v4_master_overhaul.js?v=v3_r23',
-  './murajaa_features_engine.js?v=v3_r23',
-  './pwa_installer.js?v=v3_r23',
-  './v3_enhancements.js?v=v3_r23',
-  './v3_l10n_runtime.js?v=v3_r23',
-  './v3_ku_data_bridge.js?v=v3_r23',
+  './hujra_lessons_data.js?v=v3_r24',
+  './hujra_lessons_engine.js?v=v3_r24',
+  './app_v4_master_overhaul.js?v=v3_r24',
+  './murajaa_features_engine.js?v=v3_r24',
+  './pwa_installer.js?v=v3_r24',
+  './v3_enhancements.js?v=v3_r24',
+  './v3_l10n_runtime.js?v=v3_r24',
+  './v3_ku_data_bridge.js?v=v3_r24',
   './UthmanicHafs1Ver18.woff2',
   './uthmanic_hafs.woff2',
   './quran_font.woff2',
@@ -92,6 +94,8 @@ self.addEventListener('fetch', event => {
 
   // HuggingFace ONNX weights are handled by Transformers.js' own cache
   if (url.includes('huggingface.co/')) return;
+  // Audio needs native Range support and must not fill the cache (194 MB).
+  if (/\/sana_skala_audio\//i.test(url) || /\.mp3(\?|$)/i.test(url)) return;
   // Never interfere with other apps on the same origin (V1 / V2 live outside this scope)
   if (!isInScope(url)) return;
 
@@ -114,7 +118,7 @@ self.addEventListener('fetch', event => {
         if (exact) return exact;
         const loose = await caches.match(event.request, { ignoreSearch: true });
         if (loose) return loose;
-        // Last resort: same pathname, different query string (e.g. ?v=v3_r23).
+        // Last resort: same pathname, different query string (e.g. ?v=v3_r24).
         try {
           const cache = await caches.open(CACHE_NAME);
           const keys = await cache.keys();
