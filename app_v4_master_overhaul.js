@@ -2487,6 +2487,7 @@
   };
 
   const cachedNamiPdfDocs = {};
+  const namiPdfPromises = {};
   // One canvas can host only one pdf.js render at a time.
   let namiCurrentRenderTask = null;
   const NAMI_VOL_CONFIG = {
@@ -2744,7 +2745,7 @@
     window.renderDedicatedNamiPdf(curPage);
   };
 
-  window.renderDedicatedNamiPdf = async function (pageNum, explicitSurahId) {
+  async function namiRenderPdfImpl(pageNum, explicitSurahId) {
     const vol = window.currentDedicatedNamiVol || 1;
     const cfg = NAMI_VOL_CONFIG[vol] || NAMI_VOL_CONFIG[1];
     const safePage = Math.max(1, Math.min(cfg.maxPage, parseInt(pageNum, 10) || 1));
@@ -2840,45 +2841,49 @@
             // Load PDF bytes locally into memory as Uint8Array - completely eliminates range 206 negotiation errors.
             // A 200 response with zero bytes (missing / not-yet-uploaded volume) must NOT be
             // handed to pdf.js: it reports the confusing "PDF file is empty" error.
-            let docData = null;
-            // 1) the bundled file (fast, offline-capable) then 2) the GitHub Pages mirror.
-            const fileName = pdfUrl.split('/').pop();
-            const pdfSources = [pdfUrl, 'https://ibolaahmad-lab.github.io/quran-family/TafsirNami_PDFs/' + fileName];
-            for (const src of pdfSources) {
-              try {
-                const pdfResp = await fetch(src, { cache: 'no-store' });
-                if (pdfResp.ok) {
-                  const buf = await pdfResp.arrayBuffer();
-                  if (buf && buf.byteLength > 1024) { docData = new Uint8Array(buf); break; }
+            // Several UI events ask for the same volume at once; share one download.
+            if (!namiPdfPromises[vol]) {
+              namiPdfPromises[vol] = (async () => {
+                let docData = null;
+                // 1) the bundled file (fast, offline-capable) then 2) the GitHub Pages mirror.
+                const fileName = pdfUrl.split('/').pop();
+                const pdfSources = [pdfUrl, 'https://ibolaahmad-lab.github.io/quran-family/TafsirNami_PDFs/' + fileName];
+                for (const src of pdfSources) {
+                  try {
+                    const pdfResp = await fetch(src, { cache: 'no-store' });
+                    if (pdfResp.ok) {
+                      const buf = await pdfResp.arrayBuffer();
+                      if (buf && buf.byteLength > 1024) { docData = new Uint8Array(buf); break; }
+                    }
+                  } catch (fetchErr) {
+                    console.warn('PDF source failed:', src, fetchErr);
+                  }
                 }
-              } catch (fetchErr) {
-                console.warn('PDF source failed:', src, fetchErr);
-              }
-            }
 
-            const urlOpts = {
-              url: pdfUrl,
-              disableRange: true,
-              disableStream: true,
-              disableAutoFetch: false,
-              disableWorker: true,
-              disableFontFace: true
-            };
-            let loadingTask;
-            if (docData) {
-              loadingTask = pdfjsLib.getDocument({ data: docData, disableWorker: true, disableFontFace: true });
-              try {
-                cachedNamiPdfDocs[vol] = await loadingTask.promise;
-              } catch (dataErr) {
-                console.warn('Buffered PDF load failed, retrying via URL:', dataErr);
-                docData = null;
+                const urlOpts = {
+                  url: pdfUrl,
+                  disableRange: true,
+                  disableStream: true,
+                  disableAutoFetch: false,
+                  disableWorker: true,
+                  disableFontFace: true
+                };
+                let loadingTask;
+                if (docData) {
+                  loadingTask = pdfjsLib.getDocument({ data: docData, disableWorker: true, disableFontFace: true });
+                  try {
+                    return await loadingTask.promise;
+                  } catch (dataErr) {
+                    console.warn('Buffered PDF load failed, retrying via URL:', dataErr);
+                    loadingTask = pdfjsLib.getDocument(urlOpts);
+                    return await loadingTask.promise;
+                  }
+                }
                 loadingTask = pdfjsLib.getDocument(urlOpts);
-                cachedNamiPdfDocs[vol] = await loadingTask.promise;
-              }
-            } else {
-              loadingTask = pdfjsLib.getDocument(urlOpts);
-              cachedNamiPdfDocs[vol] = await loadingTask.promise;
+                return await loadingTask.promise;
+              })().finally(() => { delete namiPdfPromises[vol]; });
             }
+            cachedNamiPdfDocs[vol] = await namiPdfPromises[vol];
           }
 
           const doc = cachedNamiPdfDocs[vol];
@@ -2955,6 +2960,15 @@
         }
       }
     }
+  }
+
+  // Serialize PDF page renders: pdf.js cannot render two pages on the same
+  // canvas at once, and the tab emits several render requests in a burst.
+  let namiRenderQueue = Promise.resolve();
+  window.renderDedicatedNamiPdf = function (pageNum, explicitSurahId) {
+    const run = () => namiRenderPdfImpl(pageNum, explicitSurahId);
+    namiRenderQueue = namiRenderQueue.then(run, run);
+    return namiRenderQueue;
   };
 
   // ============================================================
