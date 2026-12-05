@@ -30,10 +30,9 @@
     '#sanaSkalaModal .sana-sub{font-size:.74rem;color:#9db3a8;margin-top:3px;}',
     '#sanaSkalaModal .sana-close{margin-inline-start:auto;width:38px;height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#e8e2d2;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:1rem;transition:.2s;}',
     '#sanaSkalaModal .sana-close:hover{background:rgba(212,175,55,.16);border-color:rgba(212,175,55,.5);}',
-    '#sanaSkalaModal .sana-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 18px 12px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 18px),transparent);}',
-    '#sanaSkalaModal .sana-chips::-webkit-scrollbar{display:none;}',
-    '#sanaSkalaModal .sana-chip{flex:0 0 auto;display:flex;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:#b9c9c0;border-radius:999px;padding:6px 11px 6px 6px;font-family:inherit;font-size:.78rem;font-weight:800;cursor:pointer;transition:all .2s;}',
-    '#sanaSkalaModal .sana-chip span{max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:.75rem;}',
+    '#sanaSkalaModal .sana-chips{display:flex;flex-wrap:wrap;gap:7px;overflow:visible;padding:2px 16px 12px;}',
+    '#sanaSkalaModal .sana-chip{flex:1 1 148px;min-width:0;display:flex;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:#b9c9c0;border-radius:999px;padding:6px 11px 6px 6px;font-family:inherit;font-size:.78rem;font-weight:800;cursor:pointer;transition:all .2s;}',
+    '#sanaSkalaModal .sana-chip span{flex:1;min-width:0;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.45;font-weight:700;font-size:.75rem;}',
     '#sanaSkalaModal .sana-chip b{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.06);font-size:.72rem;}',
     '#sanaSkalaModal .sana-chip.active{background:linear-gradient(135deg,rgba(212,175,55,.22),rgba(212,175,55,.08));border-color:rgba(212,175,55,.55);color:#f4e3b6;}',
     '#sanaSkalaModal .sana-chip.active b{background:linear-gradient(145deg,#f0d383,#c9a13b);color:#20180a;}',
@@ -57,13 +56,16 @@
     '#sanaSkalaModal .sana-track{position:relative;height:22px;display:flex;align-items:center;}',
     '#sanaSkalaModal .sana-track:before{content:"";position:absolute;inset-inline:0;height:4px;border-radius:4px;background:rgba(255,255,255,.1);}',
     '#sanaSkalaModal #sanaSeek{position:relative;width:100%;margin:0;-webkit-appearance:none;appearance:none;background:transparent;height:22px;cursor:pointer;direction:ltr;}',
-    '#sanaSkalaModal #sanaSeek::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(to right,#d4af37 var(--p,0%),rgba(255,255,255,.1) var(--p,0%));}',
+    '#sanaSkalaModal #sanaSeek::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(to right,#d4af37 0 var(--p,0%),rgba(212,175,55,.30) var(--p,0%) var(--buf,0%),rgba(255,255,255,.1) var(--buf,0%));}',
+    '#sanaSkalaModal .sana-speed{border:1px solid rgba(212,175,55,.25);background:rgba(212,175,55,.08);color:#e8d69a;font-family:inherit;font-size:.68rem;font-weight:900;border-radius:999px;padding:2px 9px;cursor:pointer;min-width:46px;direction:ltr;line-height:1.4;}',
+    '#sanaSkalaModal .sana-speed:active{transform:scale(.96);}',
+    '#sanaSkalaModal .sana-speed:hover{background:rgba(212,175,55,.16);}',
     '#sanaSkalaModal #sanaSeek::-moz-range-track{height:4px;border-radius:4px;background:rgba(255,255,255,.1);}',
     '#sanaSkalaModal #sanaSeek::-moz-range-progress{height:4px;border-radius:4px;background:#d4af37;}',
     '#sanaSkalaModal #sanaSeek::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;margin-top:-5.5px;border-radius:50%;background:#f6e7bb;border:2px solid #b98f2f;box-shadow:0 0 0 4px rgba(212,175,55,.16);}',
     '#sanaSkalaModal #sanaSeek::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:#f6e7bb;border:2px solid #b98f2f;}',
     '#sanaSkalaModal .sana-times{display:flex;justify-content:space-between;direction:ltr;font-size:.7rem;color:#8fa79b;font-variant-numeric:tabular-nums;margin:4px 2px 6px;}',
-    '#sanaSkalaModal .sana-controls{display:flex;align-items:center;justify-content:center;gap:18px;}',
+    '#sanaSkalaModal .sana-controls{display:flex;align-items:center;justify-content:center;gap:12px;}',
     '#sanaSkalaModal .sana-ico{width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#e9e3d3;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:.95rem;transition:.18s;}',
     '#sanaSkalaModal .sana-ico:hover{background:rgba(212,175,55,.14);border-color:rgba(212,175,55,.45);}',
     '#sanaSkalaModal .sana-ico.small{position:absolute;inset-inline-start:18px;width:34px;height:34px;font-size:.82rem;opacity:.8;}',
@@ -84,7 +86,7 @@
     '#sanaSkalaModal .sana-cal button{flex:1;border-radius:10px;padding:8px;font-family:inherit;font-size:.74rem;font-weight:800;cursor:pointer;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#e8e2d2;}',
     '#sanaSkalaModal .sana-cal button.primary{background:linear-gradient(135deg,#f0d383,#c9a13b);color:#1d1607;border:none;}',
     'body.sana-lock{overflow:hidden;}',
-    '@media(max-width:520px){#sanaSkalaModal .sana-sheet{width:100%;height:100%;border-radius:0;border-inline:none;}#sanaSkalaModal .sana-head{padding:14px 14px 8px;}#sanaSkalaModal .sana-page{padding:14px 12px 20px;border-radius:14px;}#sanaSkalaModal .sana-band{padding:12px 8px 12px 6px;}#sanaSkalaModal .sana-band-text{font-size:.98rem;line-height:2;}#sanaSkalaModal .sana-player{padding:8px 12px calc(10px + env(safe-area-inset-bottom));}#sanaSkalaModal .sana-play{width:54px;height:54px;}}'
+    '@media(max-width:520px){#sanaSkalaModal .sana-chips{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding:2px 16px 12px;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:rgba(212,175,55,.35) transparent;-webkit-mask-image:linear-gradient(to right,transparent,#000 14px,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(to right,transparent,#000 14px,#000 calc(100% - 14px),transparent);}#sanaSkalaModal .sana-chip{flex:0 0 auto;max-width:84vw;scroll-snap-align:center;}#sanaSkalaModal .sana-sheet{width:100%;height:100%;border-radius:0;border-inline:none;}#sanaSkalaModal .sana-head{padding:14px 14px 8px;}#sanaSkalaModal .sana-page{padding:14px 12px 20px;border-radius:14px;}#sanaSkalaModal .sana-band{padding:12px 8px 12px 6px;}#sanaSkalaModal .sana-band-text{font-size:.98rem;line-height:2;}#sanaSkalaModal .sana-player{padding:8px 12px calc(10px + env(safe-area-inset-bottom));}#sanaSkalaModal .sana-play{width:54px;height:54px;}}'
   ].join('');
 
   function injectStyles() {
@@ -122,12 +124,14 @@
       '    </div>',
       '    <div id="sanaNowLabel" class="sana-now"></div>',
       '    <div class="sana-track"><input id="sanaSeek" type="range" min="0" max="100" value="0" step="0.2" aria-label="شوێنی دەنگ"></div>',
-      '    <div class="sana-times"><span id="sanaCurTime">0:00</span><span id="sanaDurTime">0:00</span></div>',
+      '    <div class="sana-times"><span id="sanaCurTime">0:00</span><button id="sanaSpeedBtn" class="sana-speed" title="خێرایی لێدان">1×</button><span id="sanaDurTime">0:00</span></div>',
       '    <div class="sana-controls">',
       '      <button id="sanaCalBtn" class="sana-ico small" title="ڕێکخستنی هاوکاتی"><i class="fa-solid fa-sliders"></i></button>',
+      '      <button id="sanaPrevBandBtn" class="sana-ico" title="بەندی پێشوو"><i class="fa-solid fa-backward-step"></i></button>',
       '      <button id="sanaBackBtn" class="sana-ico" title="١٠ چرکە دواوە"><i class="fa-solid fa-rotate-left"></i></button>',
       '      <button id="sanaPlayBtn" class="sana-play" title="لێدان/وەستان"><i class="fa-solid fa-play"></i></button>',
       '      <button id="sanaFwdBtn" class="sana-ico" title="١٠ چرکە پێشەوە"><i class="fa-solid fa-rotate-right"></i></button>',
+      '      <button id="sanaNextBandBtn" class="sana-ico" title="بەندی دواتر"><i class="fa-solid fa-forward-step"></i></button>',
       '    </div>',
       '    <div id="sanaStatus" class="sana-status"></div>',
       '  </div>',
@@ -138,11 +142,22 @@
 
     audio = new Audio();
     audio.preload = 'auto';
+    try {
+      var sp = parseInt(localStorage.getItem('quran_sana_speed'), 10);
+      if (sp >= 0 && sp < SPEEDS.length) speedIdx = sp;
+    } catch (e) {}
+    applySpeed();
+    audio.addEventListener('loadedmetadata', applySpeed);
+    audio.addEventListener('progress', updateBuffer);
+    audio.addEventListener('seeked', updateBuffer);
 
     el('sanaCloseBtn').addEventListener('click', close);
     el('sanaPlayBtn').addEventListener('click', toggle);
     el('sanaBackBtn').addEventListener('click', function () { seekTo(audio.currentTime - 10); });
     el('sanaFwdBtn').addEventListener('click', function () { seekTo(audio.currentTime + 10); });
+    el('sanaPrevBandBtn').addEventListener('click', function () { seekBand(-1); });
+    el('sanaNextBandBtn').addEventListener('click', function () { seekBand(1); });
+    el('sanaSpeedBtn').addEventListener('click', function () { cycleSpeed(); });
     el('sanaCalBtn').addEventListener('click', function () { el('sanaCalPanel').classList.toggle('open'); });
 
     var seek = el('sanaSeek');
@@ -218,7 +233,8 @@
     });
   }
 
-  function calKey() { return 'quran_sana_cal_' + (currentPart ? currentPart.id : 0); }
+  // r34: versioned key — old calibrations from earlier timings must not shift the new audio.
+  function calKey() { return 'quran_sana_cal_v2_' + (currentPart ? currentPart.id : 0); }
   function loadCal() {
     cal = { offset: 0, scale: 1 };
     try { var raw = localStorage.getItem(calKey()); if (raw) { var o = JSON.parse(raw); if (o && isFinite(o.offset)) cal.offset = +o.offset; if (o && isFinite(o.scale)) cal.scale = +o.scale; } } catch (e) {}
@@ -244,8 +260,7 @@
   function renderChips() {
     var box = el('sanaPartChips');
     box.innerHTML = PARTS.map(function (p) {
-      var short = String(p.title || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
-      if (short.length > 18) short = short.slice(0, 18) + '…';
+      var short = String(p.short || p.title || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
       return '<button class="sana-chip" data-part="' + p.id + '" title="' + esc(p.title) + '"><b>' + kuNum(p.id) + '</b><span>' + esc(short || ('بەشی ' + kuNum(p.id))) + '</span></button>';
     }).join('');
     Array.prototype.forEach.call(box.children, function (btn) {
@@ -259,7 +274,7 @@
       var time = starts[i] || 0;
       return '<section class="sana-band" data-i="' + i + '" data-start="' + Math.round(time * 1000) + '">' +
         '<div class="sana-band-label">' + esc(c.label) + '</div>' +
-        '<div class="sana-band-text">' + String(c.text).split('\n').map(function (ln) { return '<span class="sana-line">' + esc(ln || ' ') + '</span>'; }).join('') + '</div></section>';
+        '<div class="sana-band-text">' + String(c.text).split('\n').map(function (ln) { return '<span class="sana-line">' + esc(ln || ' ') + '</span>'; }).join('') + '</div>' + '</section>';
     }).join('');
     Array.prototype.forEach.call(page.children, function (band) {
       band.addEventListener('click', function () {
@@ -357,6 +372,20 @@
     var p = hi > lo ? ((t - lo) / (hi - lo)) * 100 : 0;
     seek.style.setProperty('--p', Math.min(100, Math.max(0, p)).toFixed(2) + '%');
     el('sanaCurTime').textContent = fmt(t);
+    updateBuffer();
+  }
+
+  function updateBuffer() {
+    var seek = el('sanaSeek');
+    if (!audio || !seek) return;
+    var lo = loT(), hi = Math.max(lo + 1, hiT()), end = 0, t = audio.currentTime;
+    try {
+      for (var i = 0; i < audio.buffered.length; i++) {
+        if (audio.buffered.start(i) <= t + 0.3) end = audio.buffered.end(i);
+      }
+    } catch (e) {}
+    var bp = Math.min(100, Math.max(0, ((end - lo) / (hi - lo)) * 100));
+    seek.style.setProperty('--buf', bp.toFixed(1) + '%');
   }
 
   function checkEnd() {
@@ -388,6 +417,33 @@
   }
   function stopLoop() { if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } }
 
+  var SPEEDS = [0.75, 1, 1.25, 1.5];
+  var speedIdx = 1;
+  function applySpeed() {
+    if (audio) audio.playbackRate = SPEEDS[speedIdx];
+    var b = el('sanaSpeedBtn');
+    if (b) b.textContent = (SPEEDS[speedIdx] === 1 ? '1' : String(SPEEDS[speedIdx])) + '×';
+  }
+  function cycleSpeed() {
+    speedIdx = (speedIdx + 1) % SPEEDS.length;
+    applySpeed();
+    try { localStorage.setItem('quran_sana_speed', String(speedIdx)); } catch (e) {}
+  }
+
+  function seekBand(delta) {
+    if (!currentPart || !starts.length) return;
+    var t = audio.currentTime, idx = 0;
+    for (var i = 0; i < starts.length; i++) { if (t >= starts[i] - 0.15) idx = i; }
+    if (delta < 0 && t - starts[idx] > 2.5) {
+      // first press restarts the current band; a second press goes back one band
+    } else {
+      idx = Math.max(0, Math.min(starts.length - 1, idx + delta));
+    }
+    var wasPaused = audio.paused;
+    seekTo(starts[idx] + 0.03);
+    if (wasPaused) play();
+  }
+
   function toggle() {
     if (!audio || !currentPart) return;
     if (audio.paused) play(); else audio.pause();
@@ -417,9 +473,11 @@
   }
 
   function savePos() {
-    if (!currentPart || !audio) return;
-    try { localStorage.setItem('quran_sana_pos_' + currentPart.id, String(audio.currentTime || 0)); } catch (e) {}
+    // V3.1: every part deliberately starts from its beginning on entry.
+    // We remember only which part was last open, never a playback position.
+    if (!currentPart) return;
     try { localStorage.setItem('quran_sana_part', String(currentPart.id)); } catch (e) {}
+    try { localStorage.removeItem('quran_sana_pos_' + currentPart.id); } catch (e) {}
   }
 
   function loadPart(partId, autoplay) {
@@ -441,11 +499,9 @@
     setStatus('', false);
     renderBands();
     pendingSeek = currentPart.introEnd || 0;
-    var saved = 0;
-    try { saved = +localStorage.getItem('quran_sana_pos_' + currentPart.id) || 0; } catch (e) {}
-    if (saved > (currentPart.introEnd || 0) + 5 && saved < (currentPart.speechEnd || 1e9) - 3) pendingSeek = saved;
     setActive(0, false);
     paint(pendingSeek);
+    syncAt(pendingSeek);
     el('sanaCards').scrollTop = 0;
     audio.dataset.autoplay = wasPlaying ? '1' : '0';
     audio.src = currentPart.audio;
@@ -475,6 +531,16 @@
     modal.classList.remove('open');
     document.body.classList.remove('sana-lock');
   }
+
+  document.addEventListener('keydown', function (e) {
+    if (!modal || !modal.classList.contains('open')) return;
+    var tag = (e.target && e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if (e.code === 'Space') { e.preventDefault(); toggle(); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); seekTo(audio.currentTime + 5); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); seekTo(audio.currentTime - 5); }
+    else if (e.key === 'Escape') { close(); }
+  });
 
   window.openSanaSkalaModal = function (partId) { open(partId); };
   window.closeSanaSkalaModal = close;

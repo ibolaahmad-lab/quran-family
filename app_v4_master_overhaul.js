@@ -318,10 +318,10 @@
     studios: {
       titleDe: '📖 Koran-Studios (1–4)',
       titleEn: '📖 Quran Studios (1–4)',
-      titleKu: '📖 ستۆدیۆکانی قورئان (١–٤)',
+      titleKu: '📖 ستۆدیۆکانی قورئان (١–٥)',
       subDe: 'Muṣḥaf & Lesung · Wort-für-Wort Studio · Smarte Rezitation · Tafsīr',
       subEn: 'Muṣḥaf & Reading · Word-for-Word · Smart Recitation · Tafsīr',
-      subKu: 'مەسحەف و خوێندنەوە · وشە بە وشە · دەنگی زیرەک · تەفسیر',
+      subKu: 'مەسحەف و خوێندنەوە · وشە بە وشە · دەنگی زیرەک · تەفسیر · حوجرە',
       color: '#f59e0b',
       items: [
         {
@@ -375,6 +375,19 @@
           descKu: 'تەفسیری کوردی ڕێبەر و پوختە · پەڕتووکی تەفسیری نامی (PDF) و ئەوانی تر',
           badge: 'Alle 114 Suren',
           action: "switchMainTab('tafsir')"
+        },
+        {
+          icon: 'fa-graduation-cap',
+          grad: 'linear-gradient(135deg, #10b981, #047857)',
+          glow: 'rgba(16, 185, 129, 0.4)',
+          titleDe: '5. Hujra-Unterricht',
+          titleEn: '5. Hujra Lessons',
+          titleKu: '٥. وانەکانی حوجرە',
+          descDe: 'Islamische Kurse & Lektionen der Gelehrten (Audio/Video)',
+          descEn: 'Islamic courses & lessons by the scholars (audio/video)',
+          descKu: 'وانە و دەرسە ئایینییەکان لە دەنگی مامۆستایان',
+          badge: 'مامۆستایان',
+          action: 'openHujraLessonsModal()'
         }
       ]
     },
@@ -1361,32 +1374,32 @@
     if (!container) return;
     const surahs = window.ALL_114_SURAHS || (typeof ALL_114_SURAHS !== 'undefined' ? ALL_114_SURAHS : []);
     const activeSurahId = (window.state && window.state.currentSurah) || 1;
+    const lang = window.currentAppLanguage || localStorage.getItem('quran_app_language') || 'ku';
+    const isRTL = lang === 'ku' || lang === 'ar';
+    const L = (ku, de, en, ar) => (lang === 'ar' ? ar : lang === 'en' ? en : lang === 'de' ? de : ku);
+    const digits = (n) => {
+      const s = String(n == null ? '' : n);
+      if (lang === 'de' || lang === 'en') return s;
+      return s.replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[+d]);
+    };
 
     const filtered = surahs.filter(s => matchSurahSmart(s, query));
     if (filtered.length === 0) {
-      container.innerHTML = `<div style="text-align: center; padding: 28px; color: #94a3b8;">Keine Sure gefunden für "${query}".</div>`;
+      container.innerHTML = '<div style="text-align: center; padding: 28px; color: #94a3b8; font-weight: 700;">' + L('هیچ سورەتێک نەدۆزرایەوە.', 'Keine Sure gefunden.', 'No surah found.', 'لم يتم العثور على سورة.') + '</div>';
       return;
     }
 
     container.innerHTML = filtered.map(s => {
       const isCurrent = s.id === activeSurahId;
-      const vCount = s.versesCount || s.ayahCount || 7;
+      const vCount = s.ayahCount || s.versesCount || 7;
       return `
-        <div class="neo3d-surah-item ${isCurrent ? 'active' : ''}" onclick="onSelectSurahFromPicker(${s.id})">
-          <div style="display: flex; align-items: center; gap: 12px;">
-            <div class="neo3d-num-badge">${s.id}</div>
-            <div>
-              <div style="font-weight: 800; color: #f8fafc; font-size: 0.96rem;">
-                ${s.name} <span style="font-size: 0.78rem; color: #94a3b8; font-weight: 600;">(${s.germanMeaning || ''})</span>
-              </div>
-              <div style="font-size: 0.75rem; color: #34d399; font-weight: 600;">
-                ${vCount} Verse · Seite ${s.startPage || 1} · ${s.kurdish || s.revelation || ''}
-              </div>
-            </div>
+        <div class="surah-picker-card ${isCurrent ? 'active' : ''}" onclick="onSelectSurahFromPicker(${s.id})" dir="${isRTL ? 'rtl' : 'ltr'}" style="display: flex; align-items: center; gap: 12px; padding: 11px 14px; background: ${isCurrent ? 'linear-gradient(135deg, rgba(229,184,76,0.22), rgba(16,185,129,0.16))' : 'rgba(22, 17, 14, 0.85)'}; border: 1.5px solid ${isCurrent ? 'var(--gold-primary)' : 'rgba(229, 184, 76, 0.18)'}; border-radius: 14px; cursor: pointer; transition: transform 0.15s, border-color 0.15s; text-align: ${isRTL ? 'right' : 'left'};">
+          <div style="flex: 1; min-width: 0;">
+            <div style="font-family: var(--quran-font); font-size: 1.32rem; color: #fde68a; line-height: 1.65;">${s.arabic || s.name}</div>
+            <div style="font-weight: 800; color: #e2e8f0; font-size: 0.8rem;">${s.name || ''}</div>
+            <div style="font-size: 0.68rem; color: #7f8fa4; margin-top: 3px;">${digits(vCount)} ${L('ئایەت', 'Vers', 'Ayah', 'آية')} · ${L('پەڕە', 'Seite', 'Page', 'صفحة')} ${digits(s.startPage || 1)}</div>
           </div>
-          <div style="font-family: var(--quran-font); font-size: 1.4rem; color: var(--gold-light); direction: rtl;">
-            ${s.arabic}
-          </div>
+          <div style="width: 30px; height: 30px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; border: 1.5px solid ${isCurrent ? 'var(--gold-primary)' : 'rgba(255,255,255,0.14)'}; color: ${isCurrent ? 'var(--gold-light)' : 'rgba(255,255,255,0.25)'}; font-size: 0.95rem;">${isCurrent ? '✓' : ''}</div>
         </div>
       `;
     }).join('');
@@ -1508,15 +1521,14 @@
     const surahsHtml = matchedSurahs.slice(0, q ? 30 : 114).map(s => {
       return `
         <div class="neo3d-surah-item" onclick="selectSearchResultSurah(${s.id}, ${s.startPage || 1})">
-          <div style="display: flex; align-items: center; gap: 12px;">
-            <div class="neo3d-num-badge">${s.id}</div>
-            <div>
-              <div style="font-weight: 800; font-size: 0.96rem; color: #fff;">${s.name} <span style="font-size: 0.8rem; color: #94a3b8;">(${s.germanMeaning || ''})</span></div>
-              <div style="font-size: 0.76rem; color: #34d399;">Seite ${s.startPage || 1} · ${s.versesCount || 7} Verse · ${s.kurdish || s.revelation || ''}</div>
+          <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+            <div style="min-width: 0;">
+              <div style="font-weight: 800; font-size: 0.96rem; color: #fff;">${s.name}</div>
+              <div style="font-size: 0.76rem; color: #34d399;">${s.versesCount || 7} Verse · Seite ${s.startPage || 1}</div>
             </div>
           </div>
-          <div style="font-family: var(--quran-font); font-size: 1.4rem; color: var(--gold-light); direction: rtl;">
-            سورة ${s.arabic}
+          <div style="font-family: var(--quran-font); font-size: 1.4rem; color: var(--gold-light); direction: rtl; white-space: nowrap;">
+            ${s.arabic}
           </div>
         </div>
       `;
@@ -2157,10 +2169,10 @@
     if (pctEl) pctEl.textContent = `${pct}%`;
 
     const pagesReadEl = document.getElementById('khatm3dPagesReadLabel');
-    if (pagesReadEl) pagesReadEl.textContent = `${readPages} / 604 Seiten`;
+    if (pagesReadEl) pagesReadEl.textContent = tr(`${readPages} / ٦٠٤ لاپەڕە`, `${readPages} / 604 Seiten`, `${readPages} / 604 pages`, `${readPages} / ٦٠٤ صفحة`);
 
     const curPageBadge = document.getElementById('khatm3dCurrentPageVal');
-    if (curPageBadge) curPageBadge.textContent = `Seite ${simpleKhatm.currentPage}`;
+    if (curPageBadge) curPageBadge.textContent = tr(`لاپەڕەی ${simpleKhatm.currentPage}`, `Seite ${simpleKhatm.currentPage}`, `Page ${simpleKhatm.currentPage}`, `صفحة ${simpleKhatm.currentPage}`);
 
     const pageInput = document.getElementById('khatmDirectPageInput');
     if (pageInput && document.activeElement !== pageInput) {
@@ -2173,53 +2185,66 @@
     }
 
     const isKu = (localStorage.getItem('quran_app_language') === 'ku');
+    function tr(ku, de, en, ar) {
+      const l = localStorage.getItem('quran_app_language') || 'ku';
+      return l === 'ku' ? ku : l === 'en' ? en : l === 'ar' ? ar : de;
+    }
 
     const juzInfoBadge = document.getElementById('khatm3dSurahJuzInfo') || document.getElementById('khatm3dJuzSurahInfo');
     if (juzInfoBadge) {
-      juzInfoBadge.textContent = isKu
-        ? `جزء ${meta.juz} · سُورَة ${meta.surah.arabic}`
-        : `Juz ${meta.juz} · Sure ${meta.surah.id}. ${meta.surah.name} (${meta.surah.arabic})`;
+      juzInfoBadge.textContent = tr(
+        `جزء ${meta.juz} · سُورَة ${meta.surah.arabic}`,
+        `Juz ${meta.juz} · Sure ${meta.surah.id}. ${meta.surah.name} (${meta.surah.arabic})`,
+        `Juz ${meta.juz} · Surah ${meta.surah.id}. ${meta.surah.name} (${meta.surah.arabic})`,
+        `الجزء ${meta.juz} · سورة ${meta.surah.arabic}`
+      );
     }
 
     const dayBadge = document.getElementById('khatm3dDayBadge');
     if (dayBadge) {
-      dayBadge.textContent = isKu
-        ? `ڕۆژی ${currentDay} لە ${simpleKhatm.totalDays}`
-        : `Tag ${currentDay} von ${simpleKhatm.totalDays}`;
+      dayBadge.textContent = tr(
+        `ڕۆژی ${currentDay} لە ${simpleKhatm.totalDays}`,
+        `Tag ${currentDay} von ${simpleKhatm.totalDays}`,
+        `Day ${currentDay} of ${simpleKhatm.totalDays}`,
+        `اليوم ${currentDay} من ${simpleKhatm.totalDays}`
+      );
     }
 
     const dailyGoalEl = document.getElementById('khatm3dDailyGoalLabel');
     if (dailyGoalEl) {
-      dailyGoalEl.textContent = isKu
-        ? `${pagesPerDay} پەڕە / ڕۆژ (ئەمڕۆ: ${simpleKhatm.currentPage} – ${todayTargetEnd})`
-        : `${pagesPerDay} Seiten / Tag (Heute: Seite ${simpleKhatm.currentPage} – ${todayTargetEnd})`;
+      dailyGoalEl.textContent = tr(
+        `${pagesPerDay} پەڕە / ڕۆژ (ئەمڕۆ: ${simpleKhatm.currentPage} – ${todayTargetEnd})`,
+        `${pagesPerDay} Seiten / Tag (Heute: Seite ${simpleKhatm.currentPage} – ${todayTargetEnd})`,
+        `${pagesPerDay} pages / day (today: page ${simpleKhatm.currentPage} – ${todayTargetEnd})`,
+        `${pagesPerDay} صفحات / اليوم (اليوم: صفحة ${simpleKhatm.currentPage} – ${todayTargetEnd})`
+      );
     }
 
     // Dynamic localized labels for stat cards
     const lblJuz = document.getElementById('khatmCardLbl_juz');
-    if (lblJuz) lblJuz.textContent = isKu ? 'جزء و سورەتی ئێستا' : 'AKTUELLER JUZ & SURE';
+    if (lblJuz) lblJuz.textContent = tr('جزء و سورەتی ئێستا', 'AKTUELLER JUZ & SURE', 'CURRENT JUZ & SURAH', 'الجزء والسورة الحالية');
     const lblQuota = document.getElementById('khatmCardLbl_quota');
-    if (lblQuota) lblQuota.textContent = isKu ? 'ئەرکی ئەمڕۆ' : 'HEUTIGES TAGESPENSUM';
+    if (lblQuota) lblQuota.textContent = tr('ئەرکی ئەمڕۆ', 'HEUTIGES TAGESPENSUM', 'TODAY\'S QUOTA', 'مهمة اليوم');
     const lblAjza = document.getElementById('khatmCardLbl_ajza');
-    if (lblAjza) lblAjza.textContent = isKu ? 'جزءە تەواوکراوەکان' : 'ABGESCHLOSSENE AJZĀ\'';
+    if (lblAjza) lblAjza.textContent = tr('جزءە تەواوکراوەکان', 'ABGESCHLOSSENE AJZĀ\'', 'COMPLETED AJZĀ\'', 'الأجزاء المكتملة');
 
     const lblInputTitle = document.getElementById('khatmPageInputTitle');
-    if (lblInputTitle) lblInputTitle.textContent = isKu ? 'لاپەڕەی ئێستای خەتم (۱-۶۰۴):' : 'Aktuelle Khatm-Seite (1–604):';
+    if (lblInputTitle) lblInputTitle.textContent = tr('لاپەڕەی ئێستای خەتم (۱-۶۰۴):', 'Aktuelle Khatm-Seite (1–604):', 'Current Khatm page (1–604):', 'صفحة الختم الحالية (١–٦٠٤):');
     const lblOpenBtn = document.getElementById('khatmOpenPageBtnLabel');
-    if (lblOpenBtn) lblOpenBtn.textContent = isKu ? 'کردنەوە ➔' : 'Öffnen ➔';
+    if (lblOpenBtn) lblOpenBtn.textContent = tr('کردنەوە ➔', 'Öffnen ➔', 'Open ➔', 'فتح ➔');
 
     const lblCompleteDaily = document.getElementById('khatmCompleteDailyLabel');
-    if (lblCompleteDaily) lblCompleteDaily.textContent = isKu ? 'بەشی ئەمڕۆ وەک خوێندراو دیاری بکە' : 'Tagespensum als gelesen markieren';
+    if (lblCompleteDaily) lblCompleteDaily.textContent = tr('بەشی ئەمڕۆ وەک خوێندراو دیاری بکە', 'Tagespensum als gelesen markieren', 'Mark today\'s quota as read', 'حدد مهمة اليوم كمقروءة');
 
     const planLbl30 = document.getElementById('khatmPlanLabel_30');
-    if (planLbl30) planLbl30.textContent = isKu ? '۳۰ ڕۆژ' : '30 Tage';
+    if (planLbl30) planLbl30.textContent = tr('۳۰ ڕۆژ', '30 Tage', '30 days', '٣٠ يومًا');
     const planLbl60 = document.getElementById('khatmPlanLabel_60');
-    if (planLbl60) planLbl60.textContent = isKu ? '۶۰ ڕۆژ' : '60 Tage';
+    if (planLbl60) planLbl60.textContent = tr('۶۰ ڕۆژ', '60 Tage', '60 days', '٦٠ يومًا');
     const planLbl90 = document.getElementById('khatmPlanLabel_90');
-    if (planLbl90) planLbl90.textContent = isKu ? '۹۰ ڕۆژ' : '90 Tage';
+    if (planLbl90) planLbl90.textContent = tr('۹۰ ڕۆژ', '90 Tage', '90 days', '٩٠ يومًا');
 
     const accordionTitle = document.getElementById('khatmAjzaAccordionTitle');
-    if (accordionTitle) accordionTitle.textContent = isKu ? '📖 ۳۰ جزءی قورئان (علامت‌داری جزءەکان)' : '📖 30 Ajzā\'-Übersicht & Häkchen';
+    if (accordionTitle) accordionTitle.textContent = tr('📖 ۳۰ جزءی قورئان (علامت‌داری جزءەکان)', '📖 30 Ajzā\'-Übersicht & Häkchen', '📖 30 Ajzā\' overview & checklist', '📖 نظرة عامة على ٣٠ جزءًا وقائمة التحقق');
 
     // Count completed Ajza
     const completedAjzaMap = simpleKhatm.completedAjza || {};
@@ -2227,9 +2252,12 @@
 
     const ajzaDoneEl = document.getElementById('khatm3dAjzaDoneLabel');
     if (ajzaDoneEl) {
-      ajzaDoneEl.textContent = isKu
-        ? `${doneCount} لە ۳۰ جزء خوێندراوە (${Math.round((doneCount / 30) * 100)}%)`
-        : `${doneCount} von 30 Ajzā' erledigt (${Math.round((doneCount / 30) * 100)}%)`;
+      ajzaDoneEl.textContent = tr(
+        `${doneCount} لە ۳۰ جزء خوێندراوە (${Math.round((doneCount / 30) * 100)}%)`,
+        `${doneCount} von 30 Ajzā' erledigt (${Math.round((doneCount / 30) * 100)}%)`,
+        `${doneCount} of 30 Ajzā' completed (${Math.round((doneCount / 30) * 100)}%)`,
+        `${doneCount} من ٣٠ جزءًا مكتمل (${Math.round((doneCount / 30) * 100)}%)`
+      );
     }
 
     const ajzaCounter = document.getElementById('khatm3dAjzaDoneCounter');
@@ -2477,6 +2505,12 @@
   // Unify openTafsirNamiPdfModalForSurah to open the dedicated Tafsir Nami Book Reader cleanly
   window.openTafsirNamiPdfModalForSurah = function (surahNum) {
     const sNum = parseInt(surahNum, 10) || (window.state && window.state.tafsirSurah) || 1;
+    /* r104: ALL PDF entries open the working QkHub page reader directly — it renders straight from the
+       bundled local PDF, no download step (the old dedicated tab asked the user to download first). */
+    if (window.QkHub && typeof window.QkHub.openPdfReader === 'function') {
+      window.QkHub.openPdfReader({ surah: sNum });
+      return;
+    }
     window.switchMainTab('tafsirPdf');
     setTimeout(() => {
       const sel = document.getElementById('namiDedicatedSurahSelect');
@@ -5887,6 +5921,7 @@
   // Ensures clicking a verse in Tafsir plays ONLY that single verse!
   // ============================================================
   let currentTafsirAudio = null;
+  window.currentTafsirAudio = null;
   let currentTafsirPlayingKey = null;
 
   window.playSingleTafsirAyah = function (surah, ayah) {
@@ -5897,6 +5932,7 @@
     if (currentTafsirAudio && currentTafsirPlayingKey === key) {
       try { currentTafsirAudio.pause(); } catch (e) {}
       currentTafsirAudio = null;
+      window.currentTafsirAudio = null;
       currentTafsirPlayingKey = null;
       updateTafsirCardsPlayingState();
       return;
@@ -5905,6 +5941,7 @@
     if (currentTafsirAudio) {
       try { currentTafsirAudio.pause(); } catch (e) {}
       currentTafsirAudio = null;
+      window.currentTafsirAudio = null;
     }
 
     if (typeof audio !== 'undefined' && audio && !audio.paused) {
@@ -5921,11 +5958,13 @@
     const fallbackUrl = `https://everyayah.com/data/Alafasy_128kbps/${sStr}${aStr}.mp3`;
 
     currentTafsirAudio = new Audio(primaryUrl);
+    window.currentTafsirAudio = currentTafsirAudio;
     currentTafsirPlayingKey = key;
     updateTafsirCardsPlayingState();
 
     currentTafsirAudio.onended = function () {
       currentTafsirAudio = null;
+      window.currentTafsirAudio = null;
       currentTafsirPlayingKey = null;
       updateTafsirCardsPlayingState();
     };
@@ -5987,7 +6026,13 @@
     const sel = document.getElementById('namiDedicatedSurahSelect');
     if (sel && sel.options.length === 0) {
       const surahs = window.ALL_114_SURAHS || [];
-      sel.innerHTML = surahs.map(s => '<option value="' + s.id + '">' + s.id + '. سورة ' + (s.arabic || s.name) + ' (' + (s.kurdish || s.germanMeaning || s.name) + ')</option>').join('');
+      const _lng = window.currentAppLanguage || localStorage.getItem('quran_app_language') || 'ku';
+      const _rtl = _lng === 'ku' || _lng === 'ar';
+      sel.innerHTML = surahs.map(s => {
+        const _ar = s.arabic ? 'سورة ' + s.arabic : (s.name || '');
+        const _label = _rtl ? _ar : ((s.name || '') + ' · ' + _ar);
+        return '<option value="' + s.id + '">' + _label + '</option>';
+      }).join('');
     }
     const targetSurah = (window.state && window.state.tafsirSurah) || 1;
     if (sel) sel.value = targetSurah;
@@ -5995,6 +6040,7 @@
       window.setNamiDisplayMode(window.currentNamiDisplayMode || 'text');
     }
     window.onDedicatedNamiSurahChanged(targetSurah);
+    if (typeof window.syncDedicatedNamiSlider === 'function') window.syncDedicatedNamiSlider();
   };
 
 

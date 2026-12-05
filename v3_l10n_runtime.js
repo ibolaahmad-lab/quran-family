@@ -221,11 +221,12 @@
   }
 
   function syncTafsirEdition(lang) {
+    if (window.QkHub) return; /* r64: source is chosen manually in the hub sheet — never auto-switch */
     if (typeof state === 'undefined' || !state || typeof SUNNI_TAFSIR_INFO === 'undefined') return;
     var cur = state.tafsirEdition;
     var info = SUNNI_TAFSIR_INFO[cur];
     if (!info || !info.lang || info.lang === lang) return;
-    if (cur === 'none' || cur === 'all') return;
+    if (cur === 'none' || cur === 'all' || cur === 'ar_mawahib' || cur === 'ar_ruh') return;
     var want = lang === 'ku' ? 'nami' : (lang === 'ar' ? 'ar_ibnkathir' : (lang === 'de' ? 'bubenheim' : 'ar_ibnkathir'));
     if (!SUNNI_TAFSIR_INFO[want]) return;
     state.tafsirEdition = want;

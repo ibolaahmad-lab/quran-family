@@ -35,7 +35,7 @@
 
   function lang() {
     try {
-      const l = localStorage.getItem('quran_lang') || localStorage.getItem('quran_language') || '';
+      const l = localStorage.getItem('quran_app_language') || localStorage.getItem('quran_lang') || localStorage.getItem('quran_language') || '';
       if (/^(ku|fa|de|en|ar)/.test(l)) return l.slice(0, 2);
     } catch (e) {}
     return 'ku';
@@ -117,9 +117,28 @@
       ref: 'Reference ayah', wer: 'Word errors', latency: 'Time', text: 'Recognised text',
       googleLive: 'Google works live with the microphone only and cannot replay a recording',
       noResults: 'No results yet', modelBytes: 'bytes', downloading2: 'Downloading',
+    },
+    ar: {
+      title: 'خمسة محرّكات للتعرّف على الصوت (تجريبي)',
+      sub: 'كل الحالات تُقاس على الجهاز الحقيقي — لا شيء مُحاكى',
+      online: 'متصل', offline: 'دون اتصال', notInst: 'غير مثبّت', downloaded: 'تم التنزيل', downloading: 'جارٍ التنزيل',
+      ready: 'جاهز', listening: 'يستمع', processing: 'جارٍ المعالجة', ok: 'تم التعرّف بنجاح',
+      failed: 'فشل', needsNet: 'يتطلّب الإنترنت', unsupported: 'غير مدعوم على هذا الجهاز',
+      needsKey: 'مفتاح رسمي مطلوب', download: 'تنزيل', del: 'حذف', listen: 'ابدأ',
+      stop: 'إيقاف', select: 'اختيار', selected: 'مختار', compare: 'مقارنة كل المحرّكات',
+      size: 'الحجم', status: 'الحالة', mic: 'الميكروفون', micOk: 'مسموح', micDenied: 'مرفوض',
+      err: 'خطأ', close: 'إغلاق', keyPh: 'الصق مفتاح qlk_v1_... هنا (من sdk.quranlab.ai)',
+      keySave: 'تحقّق واحفظ', keyOnly: 'يبقى المفتاح في ذاكرة هذا التبويب فقط، ولا يُحفظ في localStorage',
+      whisperWhy: 'أوزان ٦٫١٧ غيغابايت (CC-BY-NC-4.0) لا تعمل في المتصفح — يلزم خادم خاص',
+      keyGet: 'احصل على المفتاح', modelPage: 'صفحة النموذج', saveUrl: 'حفظ العنوان',
+      fab: '٥ محرّكات جديدة',
+      rec: 'تسجيل (٥ ثوانٍ)', recStop: 'إنهاء التسجيل', run: 'مقارنة',
+      ref: 'الآية المرجعية', wer: 'خطأ الكلمات', latency: 'الزمن', text: 'النص المتعرَّف عليه',
+      googleLive: 'يعمل Google مع الميكروفون المباشر فقط ولا يقبل إعادة التسجيل',
+      noResults: 'لا نتائج بعد', modelBytes: 'بايت', downloading2: 'جارٍ التنزيل',
     }
   };
-  function t(key) { const d = T[lang()] || T.ku; return d[key] || T.en[key] || key; }
+  function t(key) { const l = lang(); const d = T[l] || (l === 'ar' ? T.en : T.ku); return d[key] || T.en[key] || key; }
   function isRtl() { const l = lang(); return l === 'ku' || l === 'fa' || l === 'ar'; }
   function dirStyle() { return isRtl() ? 'direction:rtl;text-align:right;' : 'direction:ltr;text-align:left;'; }
 
@@ -259,7 +278,7 @@
   // ------------------------------------------------------- Quran ASR Small (on-device)
   function smallWorker() {
     if (state.small.worker) return state.small.worker;
-    const w = new Worker('quran_asr_small_worker.js?v=v3_r28');
+    const w = new Worker('quran_asr_small_worker.js?v=v3_r41');
     w.onmessage = (e) => {
       const msg = e.data || {};
       const s = state.small;

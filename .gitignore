@@ -42,3 +42,9 @@ make_*.ps1
 launch_*.bat
 launch_*.vbs
 server.ps1
+
+# runtime caches / dev only
+qk-tfs/
+tests/
+*.log
+*.bak

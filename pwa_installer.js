@@ -5,18 +5,47 @@
 (function () {
   'use strict';
 
+
+  // 0. Self-healing update: if a newer build exists on the server, wipe caches and reload once
+  (function () {
+    var BUILD = window.APP_BUILD || '';
+    if (!BUILD || !window.fetch) return;
+    fetch('build.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.v || j.v === BUILD) return;
+      if (sessionStorage.getItem('qk_force_upd') === '1') return;
+      sessionStorage.setItem('qk_force_upd', '1');
+      var jobs = [];
+      if (window.caches && caches.keys) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }).catch(function () {}));
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }).catch(function () {}));
+      Promise.all(jobs).then(function () { location.reload(); }).catch(function () { location.reload(); });
+    }).catch(function () {});
+  })();
+
   // 1. Don't run if already installed / running in standalone mode
   const isStandalone = (
     window.navigator.standalone === true ||
     window.matchMedia('(display-mode: standalone)').matches ||
     document.referrer.includes('android-app://')
   );
-  if (isStandalone) return;
+  const IS_STANDALONE = isStandalone;
 
-  // 2. Register Service Worker for PWA compliance
+  // 2. Register Service Worker — ALWAYS (also inside the installed app), and keep it updated
   if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js?v=v3_r13', { scope: './' }).catch(err => {
+    var hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!hadController) return;
+      if (sessionStorage.getItem('qk_sw_reloaded') === '1') return;
+      sessionStorage.setItem('qk_sw_reloaded', '1');
+      location.reload();
+    });
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' }).then(function (reg) {
+        reg.update().catch(function () {});
+        setInterval(function () { reg.update().catch(function () {}); }, 30 * 60 * 1000);
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible') reg.update().catch(function () {});
+        });
+      }).catch(function (err) {
         console.warn('SW Registration:', err);
       });
     });
@@ -90,22 +119,17 @@
   window.addEventListener('beforeinstallprompt', e => {
     e.preventDefault();
     deferredPrompt = e;
-    // Show prompt automatically after 1.2s on first visit
-    setTimeout(showPrompt, 1200);
+    /* ★ the install dialog must NEVER cover the player / the ayah on its own.
+       It is opened only when the user asks for it (see window.PWAInstaller.show). */
   });
 
-  // For iOS, show after 1.8s
+  /* iOS: same rule — never automatic */
   if (isIos) {
-    window.addEventListener('DOMContentLoaded', () => {
-      setTimeout(showPrompt, 1800);
-    });
+    /* no auto prompt */
   }
 
-  function showPrompt(force = false) {
-    // Only ask ONCE on the very first visit unless explicitly requested
-    if (!force && localStorage.getItem('quran_pwa_prompt_shown_v1') === 'true') {
-      return;
-    }
+  function showPrompt(force = true) {
+    /* open ONLY on explicit request (force), never uninvited */
     try {
       localStorage.setItem('quran_pwa_prompt_shown_v1', 'true');
     } catch (e) {}
@@ -118,16 +142,21 @@
         position: fixed;
         inset: 0;
         z-index: 999999;
-        background: rgba(3, 7, 18, 0.78);
-        backdrop-filter: blur(14px);
-        -webkit-backdrop-filter: blur(14px);
+        background: rgba(3, 7, 18, 0.42);
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
         display: flex;
         align-items: flex-end;
         justify-content: center;
         padding: 16px;
         box-sizing: border-box;
+        cursor: pointer;
         animation: pwaFadeIn 0.3s ease;
       `;
+      /* tapping the dimmed background closes it — never a dead end */
+      overlay.addEventListener('click', function (ev) {
+        if (ev.target === overlay) window.PWAInstaller.dismiss();
+      });
       document.body.appendChild(overlay);
     }
 
@@ -149,8 +178,9 @@
         color: #f8fafc;
         direction: ${isRtl ? 'rtl' : 'ltr'};
         text-align: ${isRtl ? 'right' : 'left'};
+        cursor: default;
         animation: pwaSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-      ">
+      " onclick="event.stopPropagation()">
         <!-- Close button top corner -->
         <button type="button" onclick="window.PWAInstaller.dismiss()" ontouchend="window.PWAInstaller.dismiss()" style="
           position: absolute;
