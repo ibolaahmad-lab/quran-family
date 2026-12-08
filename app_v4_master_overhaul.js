@@ -5282,72 +5282,145 @@
 
   let prayerSettings = {
     cityId: localStorage.getItem('quran_prayer_city') || 'berlin',
-    adhanVoice: localStorage.getItem('quran_prayer_voice') || 'makkah',
-    adhanEnabled: localStorage.getItem('quran_prayer_sound') !== 'false'
+    adhanVoice: localStorage.getItem('quran_prayer_voice') || 'makkah_fajr'
   };
 
   function getSelectedPrayerCity() {
     return PRAYER_CITIES.find(c => c.id === prayerSettings.cityId) || PRAYER_CITIES[0];
   }
 
-  function computeLocalPrayerTimes(city, date) {
-    const d = date || new Date();
-    let effectiveTz = city.tz;
-    if (city.country === 'de') {
-      const year = d.getFullYear();
-      const lastSunMarch = new Date(year, 2, 31 - (new Date(year, 2, 31).getDay()));
-      const lastSunOct = new Date(year, 9, 31 - (new Date(year, 9, 31).getDay()));
-      if (d >= lastSunMarch && d < lastSunOct) effectiveTz = 2; // CEST
+  // Prayer times and adhan alerts. Calculation lives in prayer_schedule.js (window.QFPrayer).
+  const QFP = window.QFPrayer;
+  const QF_PRAYER_KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+  const QF_PRAYER_AR = { fajr: 'الفجر', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' };
+  const QF_PRAYER_ICON = './quran_v3_192.png';
+  let qfAudioUnlocked = false;
+  let qfPrayerAudio = null;
+  const qfFiredMem = {};
+
+  function qfT(key) {
+    return (typeof t === 'function') ? t(key) : key;
+  }
+
+  function qfNotifPermission() {
+    return (typeof Notification === 'undefined') ? 'unsupported' : Notification.permission;
+  }
+
+  function qfPrayerSettings() {
+    return QFP.loadSettings(window.localStorage);
+  }
+
+  function qfVoiceFile() {
+    const list = window.MAWAQIT_ADHAN_LIST || [];
+    const v = list.find(x => x.id === prayerSettings.adhanVoice) || list[0];
+    return v ? v.file : null;
+  }
+
+  function qfGetPrayerAudio() {
+    if (!qfPrayerAudio) {
+      qfPrayerAudio = new Audio();
+      qfPrayerAudio.preload = 'auto';
     }
+    return qfPrayerAudio;
+  }
 
-    const dayOfYear = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 1000 / 60 / 60 / 24);
-    const B = 360 / 365 * (dayOfYear - 81) * Math.PI / 180;
-    const eqTime = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
-    const solarDec = 23.45 * Math.sin((360 / 365 * (dayOfYear - 81)) * Math.PI / 180) * Math.PI / 180;
+  // Must be called synchronously inside a user gesture (click), before any await.
+  function qfUnlockAudio() {
+    const file = qfVoiceFile();
+    if (!file) return Promise.resolve(false);
+    const a = qfGetPrayerAudio();
+    a.src = file;
+    a.muted = true;
+    let p = null;
+    try { p = a.play(); } catch (e) { p = null; }
+    if (!p || typeof p.then !== 'function') { a.muted = false; return Promise.resolve(false); }
+    return p.then(function () {
+      a.pause();
+      a.currentTime = 0;
+      a.muted = false;
+      qfAudioUnlocked = true;
+      return true;
+    }).catch(function () {
+      a.muted = false;
+      qfAudioUnlocked = false;
+      return false;
+    });
+  }
 
-    const noonLocal = 12 + effectiveTz - (city.lng / 15) - (eqTime / 60);
-    const latRad = city.lat * Math.PI / 180;
-    const fajrAngle = (city.country === 'ir_krd' ? 17.7 : 18.0) * Math.PI / 180;
-    const ishaAngle = (city.country === 'ir_krd' ? 14.0 : 17.0) * Math.PI / 180;
+  function qfShowNotification(title, opts) {
+    try { new Notification(title, opts); } catch (e) {}
+  }
 
-    function hourAngle(alt) {
-      const cosH = (Math.sin(alt) - Math.sin(latRad) * Math.sin(solarDec)) / (Math.cos(latRad) * Math.cos(solarDec));
-      if (cosH > 1) return 0;
-      if (cosH < -1) return Math.PI;
-      return Math.acos(cosH);
+  function qfPrayerNotify(ev) {
+    if (qfNotifPermission() !== 'granted') return;
+    const city = getSelectedPrayerCity();
+    const title = qfT('prayer_notify_title').replace('{prayer}', qfT('prayer_name_' + ev.key));
+    const body = QFP.formatHM(ev.ms, QFP.zoneFor(city)) + ' · ' + city.name;
+    const opts = { body: body, tag: 'qf-prayer-' + ev.key, icon: QF_PRAYER_ICON, badge: QF_PRAYER_ICON };
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+        navigator.serviceWorker.getRegistration().then(function (reg) {
+          if (reg && typeof reg.showNotification === 'function') reg.showNotification(title, opts);
+          else qfShowNotification(title, opts);
+        }).catch(function () { qfShowNotification(title, opts); });
+        return;
+      }
+    } catch (e) {}
+    qfShowNotification(title, opts);
+  }
+
+  function qfFirePrayer(ev, mode) {
+    const visible = document.visibilityState !== 'hidden';
+    const title = qfT('prayer_notify_title').replace('{prayer}', qfT('prayer_name_' + ev.key));
+    if (visible && typeof showToast === 'function') showToast('🕌 ' + title);
+
+    if (mode === 'adhan' && visible && qfAudioUnlocked && qfVoiceFile()) {
+      const file = qfVoiceFile();
+      const a = qfGetPrayerAudio();
+      const preview = document.getElementById('mawaqitAdhanAudioPlayer');
+      if (preview) { try { preview.pause(); } catch (e) {} }
+      a.src = file;
+      a.muted = false;
+      a.currentTime = 0;
+      let p = null;
+      try { p = a.play(); } catch (e) { p = null; }
+      if (p && typeof p.catch === 'function') p.catch(function () { qfPrayerNotify(ev); });
+      return;
     }
+    // Hidden app, notify mode, or adhan without unlocked audio.
+    qfPrayerNotify(ev);
+  }
 
-    const sunriseAlt = (-0.8333) * Math.PI / 180;
-    const sunriseH = hourAngle(sunriseAlt) * (180 / Math.PI) / 15;
-    const fajrH = hourAngle(-fajrAngle) * (180 / Math.PI) / 15;
-    const ishaH = hourAngle(-ishaAngle) * (180 / Math.PI) / 15;
-
-    const asrAlt = Math.atan(1 / (1 + Math.tan(Math.abs(latRad - solarDec))));
-    const asrH = hourAngle(asrAlt) * (180 / Math.PI) / 15;
-
-    function formatTime(decHours) {
-      let h = Math.floor(decHours);
-      let m = Math.floor((decHours - h) * 60);
-      if (m >= 60) { h++; m = 0; }
-      h = (h % 24 + 24) % 24;
-      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  // Runs every second and on visibility/focus/online. Each prayer fires at most once per day.
+  function qfAlertTick() {
+    if (!QFP) return;
+    try {
+      const city = getSelectedPrayerCity();
+      const nowMs = Date.now();
+      const fired = Object.assign({}, QFP.loadFired(window.localStorage), qfFiredMem);
+      const res = QFP.collectDue(city, nowMs, fired);
+      if (!res.due.length && !res.missed.length) return;
+      res.due.concat(res.missed).forEach(function (e) { qfFiredMem[e.id] = nowMs; fired[e.id] = nowMs; });
+      try {
+        QFP.saveFired(window.localStorage, QFP.pruneFired(fired, city, nowMs));
+      } catch (e) { /* in-memory guard still prevents repeats */ }
+      const settings = qfPrayerSettings();
+      res.due.forEach(function (e) {
+        const mode = settings.modes[e.key];
+        if (mode && mode !== 'off') qfFirePrayer(e, mode);
+      });
+    } catch (err) {
+      console.warn('[prayer] alert check failed', err);
     }
-
-    return {
-      fajr: formatTime(noonLocal - fajrH),
-      sunrise: formatTime(noonLocal - sunriseH),
-      dhuhr: formatTime(noonLocal),
-      asr: formatTime(noonLocal + asrH),
-      maghrib: formatTime(noonLocal + sunriseH),
-      isha: formatTime(noonLocal + ishaH)
-    };
   }
 
   function updateHomePrayerTimesWidget() {
+    if (!QFP) return;
     const city = getSelectedPrayerCity();
-    const times = computeLocalPrayerTimes(city);
-    const now = new Date();
-    const curMinutes = now.getHours() * 60 + now.getMinutes();
+    const nowMs = Date.now();
+    const tz = QFP.zoneFor(city);
+    const today = QFP.todayPrayers(city, nowMs);
+    const next = QFP.nextPrayer(city, nowMs);
 
     const curLang = localStorage.getItem('quran_app_language') || (typeof state !== 'undefined' && state.lang) || 'ku';
     const isKu = (curLang === 'ku');
@@ -5362,51 +5435,27 @@
       subLabelEl.textContent = isKu ? 'کاتی نوێژەکان' : 'Authentische Gebetszeiten';
     }
 
-    const prayerDefs = [
-      { key: 'fajr', nameDe: 'Fadschr', nameKu: 'بەیانی', nameAr: 'الفجر', time: times.fajr },
-      { key: 'dhuhr', nameDe: 'Dhuhr', nameKu: 'نیوەڕۆ', nameAr: 'الظهر', time: times.dhuhr },
-      { key: 'asr', nameDe: 'Asr', nameKu: 'عەسر', nameAr: 'العصر', time: times.asr },
-      { key: 'maghrib', nameDe: 'Maghrib', nameKu: 'مەغریب', nameAr: 'المغرب', time: times.maghrib },
-      { key: 'isha', nameDe: 'Ischa', nameKu: 'عیشا', nameAr: 'العشاء', time: times.isha }
-    ];
-
-    let nextP = null;
-    let nextPMin = 9999;
-    prayerDefs.forEach(p => {
-      const [ph, pm] = p.time.split(':').map(Number);
-      const pTotal = ph * 60 + pm;
-      if (pTotal > curMinutes && pTotal < nextPMin) {
-        nextPMin = pTotal;
-        nextP = p;
-      }
-    });
-
-    if (!nextP) {
-      nextP = prayerDefs[0];
-      const [fh, fm] = nextP.time.split(':').map(Number);
-      nextPMin = (24 * 60) + (fh * 60 + fm);
-    }
-
-    const diffMinutes = nextPMin - curMinutes;
-    const diffHours = Math.floor(diffMinutes / 60);
-    const diffRemMin = diffMinutes % 60;
-    const diffSec = 59 - now.getSeconds();
+    const prayerDefs = QF_PRAYER_KEYS.map(key => ({
+      key: key,
+      label: qfT('prayer_name_' + key),
+      nameAr: QF_PRAYER_AR[key],
+      time: QFP.formatHM(today.times[key], tz)
+    }));
 
     const nameEl = document.getElementById('ptNextPrayerName');
     const countEl = document.getElementById('ptNextPrayerCountdown');
-
-    const displayName = isKu ? nextP.nameKu : nextP.nameDe;
-    if (nameEl) nameEl.textContent = `${displayName} (${nextP.nameAr})`;
-    if (countEl) countEl.textContent = `-${String(diffHours).padStart(2, '0')}:${String(diffRemMin).padStart(2, '0')}:${String(diffSec).padStart(2, '0')}`;
+    if (next) {
+      if (nameEl) nameEl.textContent = `${qfT('prayer_name_' + next.key)} (${QF_PRAYER_AR[next.key]})`;
+      if (countEl) countEl.textContent = '-' + QFP.formatCountdown(next.ms - nowMs);
+    }
 
     const grid = document.getElementById('ptTimesRowGrid');
     if (grid) {
       grid.innerHTML = prayerDefs.map(p => {
-        const isNext = (nextP && nextP.key === p.key);
-        const pLabel = isKu ? p.nameKu : p.nameDe;
+        const isNext = !!(next && next.key === p.key && next.dateKey === today.dateKey);
         return `
           <div class="pt-compact-tile ${isNext ? 'is-active' : ''}">
-            <div style="font-size: 0.56rem; color: ${isNext ? '#a7f3d0' : '#94a3b8'}; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${pLabel}</div>
+            <div style="font-size: 0.56rem; color: ${isNext ? '#a7f3d0' : '#94a3b8'}; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${p.label}</div>
             <div style="font-family: 'Amiri Quran', var(--quran-font); font-size: 0.74rem; color: #fbbf24; margin: 0; line-height: 1.15;">${p.nameAr}</div>
             <div style="font-size: 0.72rem; font-weight: 900; color: ${isNext ? '#fff' : '#e2e8f0'}; font-family: monospace;">${p.time}</div>
           </div>
@@ -5489,8 +5538,7 @@
   function savePrayerSettings() {
     try {
       localStorage.setItem('quran_prayer_city', prayerSettings.cityId || 'berlin');
-      localStorage.setItem('quran_prayer_voice', prayerSettings.adhanVoice || 'qods');
-      localStorage.setItem('quran_prayer_sound', (prayerSettings.autoPlayAdhan !== false).toString());
+      localStorage.setItem('quran_prayer_voice', prayerSettings.adhanVoice || 'makkah_fajr');
     } catch (e) {}
   }
   function getOrCreatePersistentAdhanPlayer() {
@@ -5550,8 +5598,6 @@
     const isFa = (curLang === 'fa');
     const isRtl = (isKu || isFa);
 
-    const silentBypass = localStorage.getItem('quran_adhan_silent_override') === 'true';
-    const autoAdhan = prayerSettings.autoPlayAdhan !== false;
     const selectedVoiceId = prayerSettings.adhanVoice || 'qods';
 
     modal.dir = isRtl ? 'rtl' : 'ltr';
@@ -5737,30 +5783,25 @@
           </div>
         </div>
 
-        <!-- 3. Toggle: Automatischen Adhan abspielen -->
-        <div style="margin-bottom: 6px; background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; padding: 6px 9px; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; width: 100%;">
-          <div style="min-width: 0; padding-${isRtl ? 'left' : 'right'}: 4px;">
-            <div style="font-weight: 700; font-size: 0.71rem; color: #fff;${isRtl ? ' font-family: \'Noto Kufi Arabic\', sans-serif;' : ''}">${isFa ? 'پخش خودکار اذان در وقت نماز' : (isKu ? 'بانگدان لە کاتی نوێژدا' : 'Adhān zur Gebetszeit')}</div>
-            <div style="font-size: 0.55rem; color: #94a3b8;${isRtl ? ' font-family: \'Noto Kufi Arabic\', sans-serif;' : ''}">${isFa ? 'پخش دقیق و سروقت بانگ اذان' : (isKu ? 'لێدانی بانگ لە کاتی خۆیدا' : 'Pünktlich zum Gebet abspielen')}</div>
-          </div>
-          <div onclick="toggleAutoAdhanSetting()" style="width: 29px; height: 17px; background: ${autoAdhan ? '#10b981' : '#475569'}; border-radius: 9px; position: relative; cursor: pointer; box-shadow: ${autoAdhan ? '0 0 6px rgba(16, 185, 129, 0.45)' : 'none'}; flex-shrink: 0; transition: all 0.2s ease;">
-            <div style="width: 11px; height: 11px; background: #fff; border-radius: 50%; position: absolute; ${isRtl ? (autoAdhan ? 'left: 3px;' : 'right: 3px;') : (autoAdhan ? 'right: 3px;' : 'left: 3px;')} top: 3px; transition: all 0.2s ease;"></div>
-          </div>
-        </div>
-
-        <!-- 4. Silent Mode Override (Auch im Lautlos-Modus abspielen) -->
-        <div style="margin-bottom: 10px; background: rgba(251, 191, 36, 0.06); border: 1px solid rgba(251, 191, 36, 0.25); border-radius: 10px; padding: 6px 9px; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; width: 100%;">
-          <div style="min-width: 0; padding-${isRtl ? 'left' : 'right'}: 4px;">
-            <div style="font-weight: 800; font-size: 0.71rem; color: #fef08a; display: flex; align-items: center; gap: 4px;${isRtl ? ' font-family: \'Noto Kufi Arabic\', sans-serif;' : ''}">
-              <i class="fa-solid fa-bell" style="color: #fbbf24; font-size: 0.62rem;"></i> ${isFa ? 'پخش در حالت سکوت (سایلنت)' : (isKu ? 'لە دۆخی بێ‌دەنگیشدا' : 'Im Lautlos-Modus abspielen')}
+        <!-- 3. Per-prayer alert modes (adhan / notification only / off) -->
+        <div style="margin-bottom: 8px; background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.07); border-radius: 10px; padding: 7px 9px; box-sizing: border-box; width: 100%;${isRtl ? ' direction: rtl;' : ''}">
+          <div style="font-weight: 800; font-size: 0.72rem; color: #fff; margin-bottom: 2px;">${qfT('prayer_alerts_title')}</div>
+          <div style="font-size: 0.55rem; color: #94a3b8; margin-bottom: 6px;">${qfT('prayer_alerts_intro')}</div>
+          ${QF_PRAYER_KEYS.map(key => `
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px;">
+              <span style="font-size: 0.66rem; color: #e2e8f0; font-weight: 700;">${qfT('prayer_name_' + key)}</span>
+              <select aria-label="${qfT('prayer_name_' + key)}" onchange="setPrayerAlertMode('${key}', this.value)" style="font-size: 0.62rem; background: #0f172a; color: #f8fafc; border: 1px solid rgba(255,255,255,0.15); border-radius: 7px; padding: 3px 4px; max-width: 60%;">
+                ${['adhan', 'notify', 'off'].map(m => `<option value="${m}" ${qfPrayerSettings().modes[key] === m ? 'selected' : ''}>${qfT('prayer_mode_' + m)}</option>`).join('')}
+              </select>
             </div>
-            <div style="font-size: 0.55rem; color: #cbd5e1; margin-top: 1px;${isRtl ? ' font-family: \'Noto Kufi Arabic\', sans-serif;' : ''}">
-              ${isFa ? 'پخش زنگ اذان حتی هنگام بی‌صدا بودن گوشی' : (isKu ? 'دەنگی بانگ تەنانەت لەسەر بێ‌دەنگیش لێبدات' : 'Erzwingt Ton auch bei stummgeschaltetem Handy')}
-            </div>
+          `).join('')}
+          <div style="font-size: 0.56rem; color: #cbd5e1; margin-top: 6px; line-height: 1.5;">
+            <div>${qfT('prayer_perm_label')}: <b>${({ granted: qfT('prayer_perm_granted'), default: qfT('prayer_perm_default'), denied: qfT('prayer_perm_denied') })[qfNotifPermission()] || qfT('prayer_perm_unsupported')}</b></div>
+            <div>${qfT('prayer_audio_label')}: <b>${qfAudioUnlocked ? qfT('prayer_audio_ready') : qfT('prayer_audio_locked')}</b></div>
           </div>
-          <div id="ptSilentBypassSwitch" onclick="toggleSilentBypassSetting()" style="width: 29px; height: 17px; background: ${silentBypass ? '#10b981' : '#475569'}; border-radius: 9px; position: relative; cursor: pointer; box-shadow: ${silentBypass ? '0 0 6px rgba(16, 185, 129, 0.45)' : 'none'}; flex-shrink: 0; transition: all 0.2s ease;">
-            <div style="width: 11px; height: 11px; background: #fff; border-radius: 50%; position: absolute; ${isRtl ? (silentBypass ? 'left: 3px;' : 'right: 3px;') : (silentBypass ? 'right: 3px;' : 'left: 3px;')} top: 3px; transition: all 0.2s ease;"></div>
-          </div>
+          ${qfNotifPermission() === 'denied' ? `<div style="font-size: 0.55rem; color: #fca5a5; margin-top: 4px;">${qfT('prayer_perm_denied_help')}</div>` : ''}
+          <button type="button" onclick="enablePrayerAlerts()" style="width: 100%; margin-top: 7px; height: 30px; border-radius: 9px; border: 1px solid rgba(16,185,129,0.45); background: rgba(16,185,129,0.12); color: #a7f3d0; font-weight: 800; font-size: 0.66rem; cursor: pointer;">${qfT('prayer_enable_btn')}</button>
+          <div style="font-size: 0.5rem; color: #94a3b8; margin-top: 5px; line-height: 1.4;">${qfT('prayer_bg_note')}</div>
         </div>
 
         <!-- Save Button: Closes modal and saves settings -->
@@ -5900,16 +5941,30 @@
     updateMawaqitCardStates();
   };
 
-  window.toggleAutoAdhanSetting = function () {
-    prayerSettings.autoPlayAdhan = !(prayerSettings.autoPlayAdhan !== false);
-    savePrayerSettings();
-    openPrayerSettingsModal();
+  window.setPrayerAlertMode = function (key, mode) {
+    if (!QFP || QF_PRAYER_KEYS.indexOf(key) === -1 || QFP.MODES.indexOf(mode) === -1) return;
+    const s = qfPrayerSettings();
+    s.modes[key] = mode;
+    try { QFP.saveSettings(window.localStorage, s); } catch (e) {}
   };
 
-  window.toggleSilentBypassSetting = function () {
-    const cur = localStorage.getItem('quran_adhan_silent_override') === 'true';
-    localStorage.setItem('quran_adhan_silent_override', (!cur).toString());
-    openPrayerSettingsModal();
+  // Called from a click. Unlocks audio synchronously (browser gesture rule), then asks for
+  // notification permission. Denied permission still lets in-app audio work while visible.
+  window.enablePrayerAlerts = function () {
+    const unlocking = qfUnlockAudio();
+    let perm = Promise.resolve(null);
+    if (qfNotifPermission() === 'default' && typeof Notification.requestPermission === 'function') {
+      try { perm = Promise.resolve(Notification.requestPermission()).catch(() => null); } catch (e) { perm = Promise.resolve(null); }
+    }
+    Promise.all([perm, unlocking]).then(() => {
+      if (!QFP) return;
+      const s = qfPrayerSettings();
+      if (QF_PRAYER_KEYS.every(k => s.modes[k] === 'off')) {
+        QF_PRAYER_KEYS.forEach(k => { s.modes[k] = 'adhan'; });
+      }
+      try { QFP.saveSettings(window.localStorage, s); } catch (e) {}
+      openPrayerSettingsModal();
+    });
   };
 
   window.onPrayerCityChanged = function (cityId) {
@@ -5956,10 +6011,14 @@
   }
 
 
-  // Live Timer for Prayer Times (Ticking every second)
+  // Live Timer for Prayer Times (Ticking every second). The alert check runs on the same tick.
   setInterval(() => {
     updateHomePrayerTimesWidget();
+    qfAlertTick();
   }, 1000);
+  document.addEventListener('visibilitychange', qfAlertTick);
+  window.addEventListener('focus', qfAlertTick);
+  window.addEventListener('online', qfAlertTick);
 
   // ============================================================
   // 10. CLEAN SINGLE-AYAH AUDIO FOR TAFSĪR & EXEGESIS (Point 13)
