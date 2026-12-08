@@ -42,3 +42,5 @@ make_*.ps1
 launch_*.bat
 launch_*.vbs
 server.ps1
+test-results/
+playwright-report/

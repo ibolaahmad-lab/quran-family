@@ -1,0 +1,13 @@
+{
+  "name": "quran-family",
+  "private": true,
+  "version": "3.119.0",
+  "description": "Quran Family web app (static PWA) - test tooling",
+  "scripts": {
+    "test": "node --test \"tests/*.test.cjs\"",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}
