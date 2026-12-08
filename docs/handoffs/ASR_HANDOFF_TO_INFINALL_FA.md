@@ -1,254 +1,259 @@
-# ASR_HANDOFF_TO_INFINALL_FA — Quran recitation recognition
+# ASR_HANDOFF_TO_INFINALL_FA — تشخیص قرائت قرآن
 
-**Status:** AWAITING SPECIALIST CODE. No engine replacement, no matcher change, and no new ASR code have been made by the local agent. Only audit, read-only probes, and this handoff exist.
-**Branch:** `quran-family-next` (base commit `156965b`). Do not apply to `main`.
-**Date:** v3_r119 audit.
+**وضعیت:** در انتظار کد متخصص (AWAITING SPECIALIST CODE). هیچ موتور، ماتچر، یا کد ASR تغییر نکرده است. فقط ممیزی، پروب‌های فقط‌خواندنی و این سند انجام شده است.
+**شاخه:** `quran-family-next`. روی `main` اعمال نشود.
+**نسخه:** v3_r119.
+**پروب:** `C:/Users/Ibo/AppData/Local/Temp/quran-family-backup/asr_probe.cjs` (خارج از مخزن؛ فقط Node لازم است).
 
 ---
 
-## 1. Problem
+## 1. مسئله
 
-The recitation feature must recognise what the user recites, match it to a Quran verse without false accepts, and follow the user's position. The audit found the matcher accepts wrong words and wrong verses. The recognition pipeline also has several sources of silent failure (CDN/model URLs, no integrity hashes, a Groq key in the browser, duplicated normalisers).
+قابلیت قرائت باید آنچه کاربر می‌خواند را تشخیص دهد، آن را به آیه‌ی درست نگاشت کند، و جایگاه خواندن را دنبال کند. ممیزی نشان داد:
 
-## 2. Observed behaviour (facts from probes)
+- ماتچر کلمه، جایگزینی‌های غیرقرائتی را می‌پذیرد (مثلاً `الضالين/الظالمين`).
+- `matchQuran` برای متن دقیق یک آیه، آیه‌ی دیگری را با `confident:true` برمی‌گرداند (متن 112:1 → 8:1).
+- املای استاندارد (غیرعثمانی) با `matchQuran` تطابق ندارد.
+- کلید Groq در مرورگر ذخیره و مستقیم به `api.groq.com` فرستاده می‌شود.
+- مدل‌های آفلاین بدون هش یکپارچگی بارگذاری می‌شوند.
 
-Probe script: `quran-family-backup/asr_probe.cjs` (outside repo). Loads the real `quran_all_pages.js`, `quran_voice_ai_engine.js`, and `quran_asr_engines_v5.js` in a `vm` sandbox, then calls the functions.
+## 2. رفتار مشاهده‌شده (پروب)
 
-**`doQuranWordsMatch(spoken, target)` results:**
+**`doQuranWordsMatch(spoken, target)`** (`quran_voice_ai_engine.js` 484):
 
-| spoken | target | result | expected |
+| گفتار | هدف | نتیجه | انتظار |
 |---|---|---|---|
-| الصراط | السراط | true | acceptable qira'a variant |
-| يستنبئك | يستنطئك | true | **false accept**, different roots |
-| ملكيوم | مالكيوم | true | acceptable (spelling) |
-| الضالين | الظالمين | true | **false accept**, different words |
-| عليهم | عليهن | true | **false accept**, different pronoun |
-| أنعمت | أنعمتم | true | **false accept**, different form |
-| ءامنوا | امنوا | true | acceptable (hamza) |
-| الصلوة | الصلاه | true | acceptable (orthography) |
-| الرحمن | الرحيم | false | correct |
-| الغضب | الكتب | false | correct |
-| لكم | لهم | false | correct |
-| الذين | الذي | false | correct |
+| الصراط | السراط | true | مجاز (تفاوت قرائت) |
+| يستنبئك | يستنطئك | **true** | رد (ریشه‌ی متفاوت) |
+| ملكيوم | مالكيوم | true | مجاز (املا) |
+| الضالين | الظالمين | **true** | رد |
+| عليهم | عليهن | **true** | رد (ضمیر متفاوت) |
+| أنعمت | أنعمتم | **true** | رد (صیغه متفاوت) |
+| ءامنوا | امنوا | true | مجاز (همزه) |
+| الصلوة | الصلاه | true | مجاز (املا) |
+| الرحمن | الرحيم | false | درست |
+| الغضب | الكتب | false | درست |
+| لكم | لهم | false | درست |
+| الذين | الذي | false | درست |
+| الحمد | الحمدو | false | درست |
 
-**`QuranASR5.matchQuran(text)` results:**
+**`QuranASR5.matchQuran(text)`** (`quran_asr_engines_v5.js` 212):
 
-| input | result | expected |
+| ورودی | نتیجه | انتظار |
 |---|---|---|
-| exact 112:1 `بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ قُلْ هُوَ ٱللَّهُ أَحَدٌ` | **8:1**, confident:true | 112:1 (wrong verse, confident) |
-| exact 1:4 `مَٰلِكِ يَوْمِ ٱلدِّينِ` | 1:4, confident:true | correct |
-| plain `مالك يوم الدين` (standard spelling) | **79:6**, confident:false | 1:4 (miss) |
-| `قل هو الله احد` | **9:51**, confident:true | 112:1 (wrong verse, confident) |
-| `الحمد لله رب العالمين` | 1:2, confident:true | correct |
-| `الرحمن الرحيم` | 1:3, confident:true | correct (but short phrase, ambiguous across surahs) |
-| `ذلك الكتاب لا ريب فيه` | 2:2, confident:true | correct |
+| متن دقیق 112:1 (با اعراب) | **8:1، confident:true** | 112:1 |
+| متن دقیق 1:4 (با اعراب) | 1:4، confident:true | درست |
+| `مالك يوم الدين` (املای استاندارد) | **79:6، confident:false** | 1:4 |
+| `قل هو الله احد` | **9:51، confident:true** | 112:1 |
+| `الحمد لله رب العالمين` | 1:2، confident:true | درست |
+| `الرحمن الرحيم` | 1:3، confident:true | مبهم (بین سوره‌ها) |
+| `ذلك الكتاب لا ريب فيه` | 2:2، confident:true | درست |
 
-**Conclusion of probes:** (a) the word matcher is too permissive for some non-qira'a substitutions; (b) `matchQuran` returns `confident:true` for wrong verses, including an exact verse text; (c) the standard (non-Uthmani) spelling of a verse does not match, so user input in ordinary orthography fails; (d) the matcher ranks by first-word bucket and capped candidate set (`slice` cap 60).
-
-## 3. Reproduction
+## 3. بازتولید
 
 ```
 cd C:/Users/Ibo/Documents/GitHub/quran-family
-node <path-to-asr_probe.cjs>        # see section 15 for the probe itself
+node C:/Users/Ibo/AppData/Local/Temp/quran-family-backup/asr_probe.cjs
 ```
-The probe needs only Node and does not use the browser. It is not in the repo; recreate it from the file list in section 5 and the fixtures in section 14.
+متن آیات از `quran_all_pages.js` بارگذاری می‌شود. اسکریپت مرورگر نمی‌خواهد.
 
-## 4. Environment
+## 4. محیط، محدودیت دستگاه، و نیازهای آنلاین/آفلاین
 
-- OS: Windows 11, Git Bash for scripts.
-- Node v26.13.1, npm 11.20.0. Playwright `@playwright/test` ^1.65.2.
-- Browser: Chromium (Playwright), Edge and Chrome installed locally.
-- Repo branch: `quran-family-next`. HEAD `156965b`.
-- Local server: `node tests/e2e/serve.cjs` on `127.0.0.1:8090`.
+- Windows 11، Git Bash، Node v26.13.1، npm 11.20.0.
+- `@playwright/test` ^1.65.2؛ Chromium، Edge، Chrome.
+- سرور محلی: `node tests/e2e/serve.cjs` روی `127.0.0.1:8090`.
+- **دسترسی میکروفون:** `getUserMedia` نیاز به زمینه‌ی امن (HTTPS یا localhost) و اجازه‌ی کاربر دارد (کد: `quran_voice_ai_engine.js` 1019؛ رفتار مرورگر از کد تأیید نشده).
+- **آفلاین:** مدل کوچک حدود ۳۶ مگابایت، مدل Whisper سطح `base` حدود ۱۰۰ مگابایت، `tiny` کوچک‌تر. دانلود اولیه به اینترنت نیاز دارد؛ پس از کش‌شدن، اجرا آفلاین ممکن است (کد: کش `quran-asr-small-v1`).
+- **آنلاین:** Groq و پروکسی نیاز به اینترنت دارند.
+- **محدودیت:** در محیط عامل میکروفون، اجرای مدل، و تماس با Groq/HF انجام نشد. زمان اجرای واقعی ASR تأیید نشده است.
 
-## 5. Affected files (ASR / recitation scope)
+## 5. فایل‌های درگیر
 
-| file | lines | role |
+| فایل | خطوط | نقش |
 |---|---|---|
-| `quran_voice_ai_engine.js` | 2276 | engine switcher, Groq cloud path, `normalizeQuranWord` (266), `MUQATTAAT_SEQUENCES` (464), `doQuranWordsMatch` (484), `stripOpeningFormulas` (549), `createRecitationAligner` (589), exports at ~1693 and `window.QuranVoiceAI` ~2274 |
-| `quran_asr_engines_v5.js` | 1155 | `normalizeAr` (147), `matchQuran` (212), `window.QuranASR5` (1117), bucket cap 60 |
-| `quran_asr_small_worker.js` | 176 | web worker: ORT model download, `importScripts('vendor/ort/ort.wasm.min.js','quran_asr_fbank.js')` |
-| `quran_asr_fbank.js` | 117 | 80-bin kaldi-style fbank features; used only by the small worker and `sw.js` |
-| `quran_offline_whisper_worker.js` | 241 | offline Whisper: Transformers.js from jsDelivr, model tiers, self-mirror base |
-| `murajaa_features_engine.js` | 2075 | separate Arabic normaliser `normalizeArabic` (259) |
-| `smart_voice_fx.js` | 145 | voice FX helper |
-| `app_ultimate_extensions.js` | — | `normalizeArabicForMatch` (1905); calls `window.QuranVoiceAI.createRecitationAligner()` at 2484/2486; `feedTokens` at 2600; global `tarteelState` (1802) |
-| `app_v4_master_overhaul.js` | — | `normalizeArabicSearch` (1326) |
-| `backend-worker/worker.js` | 221 | Cloudflare Worker proxy for Groq: CORS allow-list, 25 MB limit, per-IP rate limit 45, `env.GROQ_API_KEY` secret |
-| `vendor/ort/` | — | `ort.wasm.min.js`, `ort-wasm-simd-threaded.mjs`, `ort-wasm-simd-threaded.wasm` (~11 MB) |
-| `index.html` | ~4273, 4274, 4279, 9344 | script tags for recognition files |
-| `sw.js` | — | precache list with versions differing from page requests (see G-6) |
-| `quran_all_pages.js` | — | `QURAN_ALL_PAGES`: Uthmani Arabic text, 604 pages |
+| `quran_voice_ai_engine.js` | 2276 | موتور صوتی، مسیر Groq، `normalizeQuranWord` (266)، `tokenizeQuranText` (350)، `extractCleanVerseWords` (372)، `doQuranWordsMatch` (484)، `createRecitationAligner` (589)، `window.QuranVoiceAI` (2274) |
+| `quran_asr_engines_v5.js` | 1155 | `normalizeAr` (147)، `matchQuran` (212)، `window.QuranASR5` (1117)، UI موتورها و آدرس‌های ابری |
+| `quran_asr_small_worker.js` | 176 | ورکر مدل کوچک CTC؛ `importScripts` از `vendor/ort/ort.wasm.min.js` و `quran_asr_fbank.js` |
+| `quran_asr_fbank.js` | 117 | ویژگی fbank به سبک Kaldi، ۸۰ باند |
+| `quran_offline_whisper_worker.js` | 241 | Whisper آفلاین؛ Transformers.js از jsDelivr؛ سطوح tiny/base؛ آینه‌ی خودی |
+| `murajaa_features_engine.js` | 2075 | `normalizeArabic` (259) |
+| `app_ultimate_extensions.js` | 3403 | `normalizeArabicForMatch` (1905)؛ `createRecitationAligner` (2486)؛ `feedTokens` (2600)؛ `tarteelState` (1802)؛ کلاس‌های هایلایت (2977–2984) |
+| `app_v4_master_overhaul.js` | — | `normalizeArabicSearch` (1326)، جستجو، نه تطابق قرائت |
+| `backend-worker/worker.js` | 221 | پروکسی Cloudflare برای Groq؛ مسیرهای `/api/transcribe` و `/transcribe`؛ سقف ۲۵ مگابایت؛ ۴۵ درخواست در دقیقه |
+| `vendor/ort/` | — | `ort.wasm.min.js`، `ort-wasm-simd-threaded.mjs`، `ort-wasm-simd-threaded.wasm` |
+| `quran_all_pages.js` | 609 | `QURAN_ALL_PAGES`: متن عثمانی |
+| `index.html` | — | تگ‌های اسکریپت ASR (4273–4279، 9334، 9344) |
+| `sw.js` | — | precache؛ `./quran_asr_fbank.js?v=v3_r85` و `./vendor/ort/ort.wasm.min.js` |
 
-## 6. Relevant excerpts (verbatim, trimmed)
+## 6. گزیده‌های کد (عین متن)
 
-`quran_voice_ai_engine.js` lines 20–28:
+`quran_voice_ai_engine.js` 20–28:
 ```js
 const GROQ_PROXY_URL = (typeof window.QURAN_GROQ_PROXY_URL === 'string' && window.QURAN_GROQ_PROXY_URL.trim())
   ? window.QURAN_GROQ_PROXY_URL.trim()
-  ...
+  : 'https://quran-voice-proxy.YOUR-SUBDOMAIN.workers.dev/api/transcribe';
 const GROQ_DIRECT_URL = 'https://api.groq.com/openai/v1/audio/transcriptions';
 const GROQ_KEY_STORAGE = 'quran_groq_api_key';
 ```
-Line 101: `const CLOUD_ENGINE_CONFIGURED = !/YOUR-SUBDOMAIN|example\.com|\/\/\s*$/i.test(GROQ_PROXY_URL);`
-Line 1190: `// Direct Groq OpenAI-compatible transcription API (browser -> api.groq.com).`
+خط 101: `const CLOUD_ENGINE_CONFIGURED = !/YOUR-SUBDOMAIN|example\.com|\/\/\s*$/i.test(GROQ_PROXY_URL);`
 
-`quran_offline_whisper_worker.js` lines 14–20:
+`quran_voice_ai_engine.js` 1201–1203: `AbortController` با `setTimeout(() => controller.abort(), 12000)`.
+
+`quran_asr_small_worker.js` 4، 9–16:
+```js
+importScripts('vendor/ort/ort.wasm.min.js', 'quran_asr_fbank.js');
+url: 'https://huggingface.co/Abdou/quran-asr-small/resolve/main/model.int8.onnx', expected: 36081762
+url: 'https://huggingface.co/Abdou/quran-asr-small/resolve/main/tokens.txt', expected: 180
+```
+خط 63: `if (spec.expected && out.byteLength !== spec.expected)`. فقط بررسی اندازه؛ هش وجود ندارد.
+
+`quran_offline_whisper_worker.js` 14–20:
 ```js
 { url: 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.0/dist/transformers.min.js', v3: true },
 { url: 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/dist/transformers.min.js', v3: false }
 const SELF_BASE = 'https://ibolaahmad-lab.github.io/quran-asr-models/';
 ```
 
-`quran_asr_small_worker.js` line 4 and 9–14:
-```js
-importScripts('vendor/ort/ort.wasm.min.js', 'quran_asr_fbank.js');
-url: 'https://huggingface.co/Abdou/quran-asr-small/resolve/main/model.int8.onnx',
-url: 'https://huggingface.co/Abdou/quran-asr-small/resolve/main/tokens.txt',
-```
-Line 11 `expected: 36081762`; line 72 checks `bytes.byteLength !== spec.expected`. This is a size check only; no hash.
+## 7. مسیر ضبط (Capture pipeline)
 
-`quran_asr_engines_v5.js` line 212: `function matchQuran(text) {`; line 1117: `window.QuranASR5 = {`.
+1. `navigator.mediaDevices.getUserMedia` (`quran_voice_ai_engine.js` 1019).
+2. `AudioContext` با نرخ دستگاه (معمولاً ۴۸ کیلوهرتز)؛ `createScriptProcessor(4096, 1, 1)` (1058).
+3. تبدیل به ۱۶ کیلوهرتز مونو؛ کاهش نرخ با میانگین/درون‌یابی (822–851).
+4. انباشت PCM؛ شرط بخش قطعه: `speechDur >= 5500` و حداقل ۴.۵ ثانیه نمونه (1100).
+5. کدگذاری WAV ۱۶ بیت مونو ۱۶ کیلوهرتز (`encodeWav16kMono`، 873–892).
+6. حداقل نمونه و اوج RMS قبل از ارسال: ۳۲۰۰ نمونه و ۰.۰۰۷۵ (`dispatchPcmUtterance`، 1252–1255؛ برای flush نهایی ۲۴۰۰ و ۰.۰۰۶۵).
+7. ارسال به موتور انتخاب‌شده.
 
-## 7. Data structures
+**ریسک:** `ScriptProcessorNode` منسوخ است. این یک ریسک سازگاری است، نه خطای تأییدشده.
 
-- Verse index entry (from `QURAN_ALL_PAGES`): `{ num, globalNum, surahNum, surahAr, surahDe, juz, hizbQuarter, ar, ... }`.
-- `matchQuran` result: `{ surah, ayah, rank, coverage, shared, words, confident }`.
-- Aligner `feedTokens(tokens, {allowOpeningBasmalah})` returns alignment state (see `createRecitationAligner`, line 589).
+## 8. موتورها، فال‌بک‌ها، و مجوزها
 
-## 8. Compatible interfaces (must not break)
+| موتور (شناسه) | مسیر | فال‌بک | مجوز/منبع | وضعیت |
+|---|---|---|---|---|
+| `groq_whisper` | پروکسی یا مستقیم Groq | تلاش مجدد HTTP | Groq (شرایط سرویس بررسی نشده) | کلید در مرورگر (بخش 15) |
+| `local_whisper` | Transformers.js + Whisper آفلاین | سطوح tiny/base، مخازن HF | Transformers.js (jsDelivr)؛ مدل‌ها بررسی نشده | بدون هش |
+| `quran_asr_small` | ORT + CTC | — | `Abdou/quran-asr-small` (کد: MIT، بررسی نشده) | فقط اندازه |
+| `google_speech` | Web Speech مرورگر | — | سیاست Google | بدون ضبط |
+| `tajweedformer` | SDK (`sdk.quranlab.ai`) | نیاز به کلید مجوز | مجوز تجاری | نامشخص |
+| `whisper_quran_ft` | `wasimlhr/whisper-quran-v1` یا سرور سفارشی | — | نامشخص | placeholder |
 
-- `window.QuranVoiceAI` (set near line 2274) with: `getEngine`, `setEngine`, `getEnginesList`, `engineCardClick`, `isListening`, `isFlushing`, `isOfflineReady`, `normalizeQuranWord`, `tokenizeQuranText`, `extractCleanVerseWords`, `doQuranWordsMatch`, `createRecitationAligner`.
-- `window.QuranASR5` with `matchQuran` (1127).
-- `window.normalizeArabicForMatch` (app_ultimate_extensions.js 1939).
-- Engine IDs: `groq_whisper`, `local_whisper`, `google_speech`, `quran_asr_small`, `tajweedformer`, `whisper_quran_ft`.
+## 9. نقاط نهایی و مسیرهای شبکه
 
-## 9. Storage keys (must not be reused or migrated)
+| مسیر | نوع |
+|---|---|
+| `POST https://quran-voice-proxy.YOUR-SUBDOMAIN.workers.dev/api/transcribe` | پروکسی (placeholder؛ پیش‌فرض) |
+| `POST https://api.groq.com/openai/v1/audio/transcriptions` | مستقیم از مرورگر با کلید کاربر |
+| `GET /health` و `/api/health` روی پروکسی | سلامت |
+| `https://huggingface.co/Abdou/quran-asr-small/resolve/main/model.int8.onnx` و `tokens.txt` | دانلود مدل کوچک |
+| `https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.0/...` | Transformers.js (v3) |
+| `https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/...` | Transformers.js (v2) |
+| `https://ibolaahmad-lab.github.io/quran-asr-models/` | آینه‌ی خودی؛ هش ثبت نشده |
+| `omartariq612/tarteel-ai-whisper-tiny-ar-quran-onnx`، `eventhorizon0/tarteel-ai-onnx-whisper-base-ar-quran`، `Xenova/whisper-tiny`، `Xenova/whisper-base` | فال‌بک‌های HF (`quran_offline_whisper_worker.js` 25–38) |
+| `https://huggingface.co/wasimlhr/whisper-quran-v1` و `https://my-server/transcribe` | `quran_asr_engines_v5.js` 734–735 (لینک مدل و placeholder برای سرور سفارشی) |
 
-- `quran_voice_engine` — selected engine.
-- `quran_offline_model_tier` — `tiny` (q4) or `base` (fp16).
-- `quran_whisper_quran_server` — server setting.
-- `quran_groq_api_key` — **Groq key stored in localStorage** (see G-1).
+## 10. فال‌بک و failover
 
-## 10. Logs
+- **Groq (کد مسیر):** برای ۴۲۹، ۵۰۲، ۵۰۴ تا دو بار با تأخیر نمایی (۱ و ۲ ثانیه) یا `Retry-After` تا ۴ ثانیه تلاش مجدد می‌شود (خطوط 1220–1227). برای ۴۰۱/۴۰۳ و ۴۲۹/۵۰۳ پیام کاربر نشان داده می‌شود (خطوط 1230–1235). در شکست، `null` برمی‌گردد. یعنی **هیچ سوئیچ خودکار به موتور دیگر در همین تابع نیست**؛ تصمیم به فراخواننده واگذار شده (بررسی نشده).
+- **زمان‌تمام‌شدن:** ۱۲ ثانیه برای هر درخواست Groq؛ ۶۰ ثانیه برای موتور کوچک؛ ۹۰ ثانیه برای Tarteel.
+- **آفلاین:** `isOfflineReady` = false اگر مدل دانلود نشده باشد. فال‌بک مخازن HF به ترتیب و سپس Xenova (`quran_offline_whisper_worker.js`).
+- **سطوح مدل:** `tiny` (q4)، `base` (fp16؛ حدود ۹۹.۷ مگابایت).
 
-No new console errors in browser probe over 4 languages (`ku`, `ar`, `en`, `de`) and 3 viewports (42/42 Playwright). The probes above did not log errors. No ASR runtime was exercised (no microphone, no model download in the sandbox).
+## 11. ساختارهای خروجی و رابط‌های سازگار
 
-## 11. Attempts already made
+- **`doQuranWordsMatch(spoken, target) → boolean`**.
+- **`matchQuran(text) → { surah, ayah, rank, coverage, shared, words, confident }`**.
+- **موتورهای ابری/آفلاین:** `{ text: string, ... }` یا `{ text: '', error: 'timeout' }` (`quran_asr_engines_v5.js` 355، 538).
+- **Groq:** پاسخ JSON با فیلد متن؛ `res.json()` برگردانده می‌شود.
+- **تراز:** `aligner.feedTokens(tokens, { allowOpeningBasmalah })` (`quran_voice_ai_engine.js` 633).
+- **آیه‌ی `QURAN_ALL_PAGES`:** `{ num, globalNum, surahNum, surahAr, surahDe, juz, hizbQuarter, ar, ... }`.
+- **رابط‌های سازگار (نباید شکسته شوند):**
+  - `window.QuranVoiceAI` (2274): `getEngine`، `setEngine`، `getEnginesList`، `engineCardClick`، `isListening`، `isFlushing`، `isOfflineReady`، `normalizeQuranWord`، `tokenizeQuranText`، `extractCleanVerseWords`، `doQuranWordsMatch`، `createRecitationAligner`.
+  - `window.QuranASR5.matchQuran` (1117).
+  - `window.normalizeArabicForMatch` (`app_ultimate_extensions.js` 1939).
+  - شناسه‌های موتور: `groq_whisper`، `local_whisper`، `google_speech`، `quran_asr_small`، `tajweedformer`، `whisper_quran_ft`.
 
-- Read-only inspection of all listed files.
-- `node --check` on all changed JS: pass.
-- Matcher probes (section 2): run against real files.
-- Confirmed the aligner is a call-site dependency (`app_ultimate_extensions.js` calls `window.QuranVoiceAI.createRecitationAligner`), not a duplicate copy.
-- Did **not** replace or tune any engine. No model downloaded, no network call to Groq or HF.
+## 12. ماتچر، نرمال‌سازی، و تقسیم حروف عربی
 
-## 12. Facts vs. assumptions
+- **نرمال‌سازها (چهار نسخه):** `normalizeQuranWord` (`quran_voice_ai_engine.js` 266؛ حذف نشانه‌های وقف، سجده، شماره‌ی آیه)، `normalizeAr` (`quran_asr_engines_v5.js` 147)، `normalizeArabicForMatch` (`app_ultimate_extensions.js` 1905)، `normalizeArabic` (`murajaa_features_engine.js` 259)، و `normalizeArabicSearch` (`app_v4_master_overhaul.js` 1326؛ جستجو). تفاوت‌ها ثبت نشده‌اند.
+- **تقسیم کلمه:** `normalizeArabicForMatch(...).split(' ')` (`app_ultimate_extensions.js` 2036–2038) روی فاصله؛ `tokenizeQuranText` (350) برای متن قرآن. تقسیم حروف (letter splitting) برای مقایسه‌ی تک‌حرف وجود ندارد؛ مقایسه روی کلمه است.
+- **ماتچر آیه:** `matchQuran` با سطل کلمه‌ی اول و سقف ۶۰ کاندیدا؛ امتیاز `rank` و `coverage`؛ `confident` بر اساس آستانه.
+- **ماتچر کلمه:** `doQuranWordsMatch` با قواعد کاراکتری و تحمل املا.
 
-**Facts (verified):**
-- `doQuranWordsMatch` accepts `يستنبئك/يستنطئك`, `الضالين/الظالمين`, `عليهم/عليهن`, `أنعمت/أنعمتم`.
-- `matchQuran` returns `confident:true` for exact 112:1 text mapped to 8:1, and for `قل هو الله احد` mapped to 9:51.
-- Standard-orthography `مالك يوم الدين` does not map to 1:4 (returns 79:6, `confident:false`).
-- Groq key is in localStorage and sent to `api.groq.com` directly from the browser (GROQ_DIRECT_URL).
-- Offline worker loads Transformers.js from jsDelivr with no integrity hash.
-- Small model size check is by byte count only (36081762).
-- `quran_asr_fbank.js` is referenced only by the small worker and `sw.js`.
-- `sw.js` precache versions differ from page-requested versions (G-6).
+## 13. جداسازی متن عثمانی (Uthmani separation)
 
-**Assumptions (not verified):**
-- That the Quran word-matching failures above affect real users at the rate implied. No user data was measured.
-- That `Abdou/quran-asr-small` is the intended model and its licence permits use. Not verified.
-- That the three third-party HF repos (`omartariq612/...`, `eventhorizon0/...`, `Xenova/...`) serve the expected weights. Not verified.
-- That the self-mirror `ibolaahmad-lab.github.io/quran-asr-models/` contents match the listed hashes (none recorded).
+- متن نمایش: `QURAN_ALL_PAGES` (عثمانی، با اعراب) — **نباید تغییر کند**.
+- متن تطبیق: نرمال‌شده از همان متن؛ نشانه‌های وقف و سجده حذف می‌شوند، اعراب و املا برای تطبیق کنار گذاشته می‌شوند.
+- خطر: اگر نرمال‌سازی برای نمایش هم استفاده شود، متن قرآن تغییر می‌کند. کد فعلی این کار را نمی‌کند (تأیید شده در `normalizeQuranWord` و `extractCleanVerseWords`).
+- **شرط:** هیچ تغییری روی `quran_all_pages.js` یا متن نمایش نباید انجام شود.
 
-## 13. Constraints
+## 14. هایلایت و نمایش جایگاه
 
-- Do not change Quran text (`QURAN_ALL_PAGES`) or tafsir. Any normalisation is for matching only; display text must stay Uthmani.
-- Do not present on-device matching as privacy-protected if audio is sent to Groq.
-- Do not reuse, overwrite, or migrate the storage keys in section 9.
-- Keep offline behaviour; do not add a required network dependency.
-- Keep `CRLF` line endings on touched JS files.
-- Kurdish teacher-lessons section (`hujra_lessons_*`) is out of scope and must not change.
-- No secrets, tokens, or real access codes in the repo or handoff.
+- کلاس‌ها روی عناصر آیه: `recited`، `active-word`، `upcoming`، `veiled` (`app_ultimate_extensions.js` 2977–2984). `veiled` فقط وقتی `tarteelState.svStrictVeil` فعال است.
+- ورودی هایلایت: خروجی `feedTokens` (2600).
+- ویژگی‌های داده: `[data-sv-ayah="سوره:آیه"]`.
+- خطر: اگر ماتچر کلمه‌ی غلط را بپذیرد، هایلایت پیشروی نادرست نشان می‌دهد (مرتبط با نگرانی A).
 
-## 14. Tests
+## 15. کلیدهای ذخیره‌سازی (بدون استفاده، بازنویسی، یا مهاجرت)
 
-**Five fixtures (for specialist to implement as deterministic unit tests, no audio):**
+- `quran_voice_engine`: موتور انتخاب‌شده.
+- `quran_offline_model_tier`: `tiny` یا `base`.
+- `quran_whisper_quran_server`: آدرس سرور سفارشی.
+- `quran_groq_api_key`: **کلید Groq در localStorage**؛ مرورگر آن را مستقیم به `api.groq.com` می‌فرستد (`getGroqKey`، خط 29).
+- کش ورکر مدل کوچک: `quran-asr-small-v1` (`CACHE_NAME`، `quran_asr_small_worker.js` 6).
 
-1. **F1 — wrong-verse exact text:** input 112:1 exact → must NOT return 8:1 with confident:true. Expected: 112:1 or low-confidence.
-2. **F2 — false word accept:** `doQuranWordsMatch('يستنبئك','يستنطئك')` → must be `false`.
-3. **F3 — false word accept:** `doQuranWordsMatch('الضالين','الظالمين')` and `('عليهم','عليهن')` → must be `false`.
-4. **F4 — standard spelling:** `مالك يوم الدين` → must match 1:4 (confident).
-5. **F5 — accepted variants:** `doQuranWordsMatch('الصراط','السراط')`, `('ءامنوا','امنوا')`, `('الصلوة','الصلاه')` → must remain `true` (regression guard).
+## 16. خطاهای کنسول و شبکه
 
-Each fixture must run in `node --test`. Playwright is not needed for unit fixtures.
+- در پروب مرورگر روی ۴ زبان و ۳ نما خطای جدیدی ثبت نشد (Playwright 42/42).
+- اجرای زمان واقعی ASR انجام نشده؛ خطاهای کنسول و شبکه‌ی مسیر ضبط/ارسال تأیید نشده‌اند.
+- خطاهای مورد انتظار: ۴۰۱/۴۰۳ (کلید)، ۴۲۹/۵۰۲/۵۰۳/۵۰۴ (محدودیت/سرویس)، زمان‌تمام‌شدن، شبکه‌ی قطع.
 
-## Annex A — Dependency graph (supports section 5)
+## 17. آزمون‌ها و فیکسچرها
 
-```
-index.html
- ├─ quran_all_pages.js ─────────────┐ (Uthmani text, read by all matchers)
- ├─ quran_voice_ai_engine.js ───────┤
- │    ├─ normalizeQuranWord / doQuranWordsMatch / createRecitationAligner
- │    └─ Groq path → backend-worker/worker.js OR api.groq.com (direct, key in localStorage)
- ├─ quran_asr_engines_v5.js ── matchQuran (uses QURAN_ALL_PAGES)
- ├─ app_ultimate_extensions.js
- │    ├─ normalizeArabicForMatch (1905)
- │    └─ calls QuranVoiceAI.createRecitationAligner (2484/2486), feedTokens (2600)
- ├─ murajaa_features_engine.js ── normalizeArabic (259)
- └─ smart_voice_fx.js
+**فیکسچرهای پذیرش (بدون صدا، با متن آیه بدون تغییر):**
 
-quran_asr_small_worker.js ── importScripts ──► vendor/ort/ort.wasm.min.js
-                          └──────────────────► quran_asr_fbank.js (also in sw.js)
-                          └── fetch ──► huggingface.co/Abdou/quran-asr-small (no hash)
-quran_offline_whisper_worker.js ── import ──► cdn.jsdelivr.net (transformers 3.4.0 / 2.17.2)
-                                 └── fetch ──► ibolaahmad-lab.github.io (self-mirror) + HF fallbacks
-sw.js (precache) ── lists the above with versions that differ from page requests
-```
+| شناسه | ورودی | انتظار |
+|---|---|---|
+| F1 | متن دقیق 112:1 | 112:1 یا اطمینان پایین (نه 8:1 با `confident:true`) |
+| F2 | `doQuranWordsMatch('يستنبئك','يستنطئك')` | `false` |
+| F3 | `doQuranWordsMatch('الضالين','الظالمين')` و `('عليهم','عليهن')` | `false` |
+| F4 | `مالك يوم الدين` | 1:4 با اطمینان |
+| F5 | `('الصراط','السراط')`، `('ءامنوا','امنوا')`، `('الصلوة','الصلاه')` | `true` (محافظ رگرسیون) |
 
-## 15. Specific request for Infinall Chat
+**آزمون‌های موجود:** `node --test "tests/*.test.cjs"` (22 تست؛ گذشت)؛ Playwright 42/42 (گذشت). هیچ آزمون ASR موجود نیست. پیشنهاد: `tests/asr_matcher.test.cjs` (جدید).
 
-Please review and, if you agree, return code for:
+## 18. نگرانی‌ها (A–G)
 
-- **R1.** Fix the word matcher so F2 and F3 are rejected while F5 stays accepted. Keep qira'a variants and orthography tolerance. Document each accepted variant pair with a source.
-- **R2.** Fix `matchQuran` so an exact verse maps to itself, and so that a wrong-verse exact match cannot return `confident:true`. Preserve the bucket behaviour or document its replacement.
-- **R3.** Add normalisation for standard (non-Uthmani) spelling so F4 passes. Normalisation must be used for matching only; display text stays unchanged.
-- **R4.** Replace the Groq direct browser path with the proxy, or document why direct use is acceptable. The key must not be stored in localStorage.
-- **R5.** Add SRI/integrity hashes for jsDelivr and Hugging Face downloads, and a real hash check for the small model (size check alone is insufficient).
-- **R6.** Unify the Arabic normaliser or document the four current versions and their differences.
-- **R7.** Align `sw.js` precache versions with page-requested versions.
+| نگرانی | شرح | شاهد | شدت |
+|---|---|---|---|
+| A. صحت تطابق | ماتچر کلمه و آیه، پذیرش نادرست | بخش 2، F1–F3 | بالا |
+| B. نرمال‌سازی | چهار نرمال‌ساز متفاوت؛ املای استاندارد نامنطبق | بخش 2 (`مالك`، F4)، بخش 12 | بالا |
+| C. حریم خصوصی و کلید | کلید Groq در مرورگر؛ صدا به Groq | بخش 9، 15 | بالا |
+| D. زنجیره‌ی تأمین | jsDelivr و HF بدون هش؛ مدل کوچک فقط بایت | بخش 9، 10 | بالا |
+| E. آفلاین و دسترس‌پذیری | مدل‌های بزرگ؛ دانلود اولیه؛ فال‌بک محدود | بخش 4، 10 | متوسط |
+| F. کش و نسخه | `sw.js` precache با نسخه‌ی متفاوت از صفحه؛ `quran-asr-small-v1` | بخش 15، `sw.js` | متوسط |
+| G. سازمان کد | پنج نرمال‌ساز؛ تکرار منطق؛ فایل‌های بزرگ | بخش 5، 12 | متوسط |
 
-## 16. File return list
+**حریم خصوصی:** اگر صدا به Groq فرستاده شود، تطابق روی دستگاه نباید «محافظت‌شده‌ی حریم خصوصی» معرفی شود.
 
-**Return list (files to return, same branch and paths):**
-- `quran_voice_ai_engine.js`, `quran_asr_engines_v5.js`, `quran_asr_small_worker.js`, `quran_asr_fbank.js`, `quran_offline_whisper_worker.js`, `murajaa_features_engine.js`, `app_ultimate_extensions.js`, `sw.js`, `index.html` (script versions only), `backend-worker/worker.js` (if R4 changes), `tests/asr_matcher.test.cjs` (new), plus a short changelog note.
-- Each file must be CRLF, pass `node --check`, and keep the `window.QuranVoiceAI` and `window.QuranASR5` interfaces (section 8).
+## 19. فایل‌های بازگشتی و پذیرش
 
-**Acceptance:** F1–F5 pass; all existing 22 `node --test` tests pass; 42 Playwright tests pass; no new console errors; storage keys unchanged.
+**فایل‌هایی که متخصص باید بازگرداند (همان شاخه و همان مسیرها):**
+- `quran_voice_ai_engine.js`، `quran_asr_engines_v5.js`، `quran_asr_small_worker.js`، `quran_asr_fbank.js`، `quran_offline_whisper_worker.js`، `murajaa_features_engine.js`، `app_ultimate_extensions.js`، `sw.js`، `index.html` (فقط نسخه‌ی اسکریپت‌ها)، `backend-worker/worker.js` (در صورت R4)، `tests/asr_matcher.test.cjs` (جدید)، و یادداشت در `CHANGELOG_FA.md`.
+- هر فایل CRLF باشد، `node --check` را بگذراند، و رابط‌های بخش 11 حفظ شوند.
 
----
+**پذیرش:** F1–F5 گذرا؛ ۲۲ آزمون `node --test` گذرا؛ ۴۲ آزمون Playwright گذرا؛ خطای کنسول جدید نباشد؛ کلیدهای بخش 15 بدون تغییر.
 
-## Concerns for Infinall Chat (A–G)
+## 20. REQUEST FOR INFINALL CHAT
 
-**A. Matching correctness (high).** Section 2 table. False accepts for different words and wrong verses with `confident:true`. Affects the core promise of the feature.
+**وضعیت ویژگی:** تشخیص قرائت قرآن — **در انتظار کد متخصص (AWAITING SPECIALIST CODE)**. تا زمانی که کدی که F1–F5 و پذیرش بخش 19 را بگذراند بازنگردد، هیچ تغییر موتوری اعمال نمی‌شود.
 
-**B. Normalisation (high).** Standard-orthography input fails (`مالك`). Four separate normalisers (`normalizeAr`, `normalizeQuranWord`, `normalizeArabicForMatch`, `normalizeArabic`, plus `normalizeArabicSearch` and `normalizeMuqattaatPhrase`) with different rules.
+**درخواست‌ها:**
+- **R1.** ماتچر کلمه: F2 و F3 رد شوند؛ F5 پذیرفته بماند؛ هر پذیرش مجاز با منبع مستند شود.
+- **R2.** `matchQuran`: متن دقیق آیه به خودش نگاشت شود؛ آیه‌ی نادرست نتواند `confident:true` بگیرد. سطل کلمه‌ی اول حفظ یا مستند شود.
+- **R3.** نرمال‌سازی املای استاندارد برای تطبیق (F4)؛ متن نمایش عثمانی بماند.
+- **R4.** مسیر مستقیم Groq در مرورگر با پروکسی جایگزین، یا توجیه مستند. کلید نباید در localStorage بماند.
+- **R5.** SRI برای jsDelivr؛ هش واقعی برای مدل‌ها و فایل‌های HF (نه فقط بایت).
+- **R6.** یکپارچه‌سازی نرمال‌سازها؛ یا مستندسازی پنج نسخه‌ی فعلی (بخش 12).
+- **R7.** هم‌ترازی نسخه‌های precache در `sw.js` با درخواست صفحه.
 
-**C. Privacy and secrets (high).** Groq API key in `localStorage` (`quran_groq_api_key`) sent from the browser to `api.groq.com`. The proxy path exists (`backend-worker`) but the placeholder URL is not configured by default. Users' audio goes to a third party when cloud engine is selected; this must be stated clearly in the UI.
-
-**D. Supply chain and integrity (high).** jsDelivr CDN scripts and Hugging Face model downloads with no SRI or hash. Small model checked by size only. Third-party HF repos used as fallbacks have no recorded provenance.
-
-**E. Offline and availability (medium).** Offline worker depends on jsDelivr at first load. Model tiers and fallbacks should be tested offline.
-
-**F. Caching and versions (medium).** `sw.js` precache versions differ from page requests (`quran_voice_ai_engine.js?v=v3_r110` vs. page; `quran_asr_small_worker.js?v=v3_r85` vs. `v3_r41`; `quran_offline_whisper_worker.js?v=v3_r85` vs. `20261206_r107`). Risk of stale worker code.
-
-**G. Code organisation (medium).** The aligner is consumed through `window.QuranVoiceAI.createRecitationAligner` (not duplicated). `quran_asr_fbank.js` is referenced by the small worker and `sw.js` only. `tarteelState` is a global in `app_ultimate_extensions.js` (1802).
-
-## Feature status
-
-**ASR / Quran recitation recognition: AWAITING SPECIALIST CODE.** No engine change until the specialist returns code that passes section 14 and the acceptance criteria in section 16.
-
----
-
-## REQUEST FOR INFINALL CHAT
-
-Please review this handoff against branch `quran-family-next` at `156965b` (or later on that branch). Implement R1–R7 with tests F1–F5 first. Return the files listed in section 16 on `quran-family-next` only. Do not change `main`. Do not add real access codes, Groq keys, or tokens to the repo. Report any mismatch between this handoff and the files you see before making changes.
+**قوانین:** لطفاً روی `quran-family-next` کار کنید؛ به `main` دست نزنید؛ کلید واقعی، توکن، یا کد دسترسی در مخزن نگذارید؛ متن قرآن را تغییر ندهید؛ هر ناهمخوانی با کد را پیش از تغییر گزارش دهید.
