@@ -6,24 +6,7 @@
   'use strict';
 
 
-  // 0. Self-healing update: if a newer build exists on the server, wipe stale app caches and reload with cache-busting query
-  function isAppShellCache(name) {
-    return /^quran-(karim|family|hifz)-(?!asr|tafsir|audio|pdf|book)/i.test(name) || /app-shell|workbox|precache/i.test(name);
-  }
-  (function () {
-    var BUILD = window.APP_BUILD || '';
-    if (!BUILD || !window.fetch) return;
-    fetch('build.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
-      if (!j || !j.v || j.v === BUILD) return;
-      if (sessionStorage.getItem('qk_force_upd') === j.v) return;
-      sessionStorage.setItem('qk_force_upd', j.v);
-      var jobs = [];
-      if (window.caches && caches.keys) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.filter(isAppShellCache).map(function (k) { return caches.delete(k); })); }).catch(function () {}));
-      if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }).catch(function () {}));
-      var nextUrl = location.pathname + '?v=' + encodeURIComponent(j.v) + location.hash;
-      Promise.all(jobs).then(function () { location.replace(nextUrl); }).catch(function () { location.replace(nextUrl); });
-    }).catch(function () {});
-  })();
+  // 0. Self-healing update lives in the inline <head> script of index.html (single copy, runs first).
 
   // 1. Don't run if already installed / running in standalone mode
   const isStandalone = (
@@ -44,7 +27,7 @@
       location.reload();
     });
     window.addEventListener('load', function () {
-      var swUrl = 'sw.js?v=' + encodeURIComponent(window.APP_BUILD || 'v3_r114');
+      var swUrl = 'sw.js?v=' + encodeURIComponent(window.APP_BUILD || '1');
       navigator.serviceWorker.register(swUrl, { scope: './', updateViaCache: 'none' }).then(function (reg) {
         reg.update().catch(function () {});
         setInterval(function () { reg.update().catch(function () {}); }, 30 * 60 * 1000);

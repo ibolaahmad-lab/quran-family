@@ -93,20 +93,23 @@
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initBoostUI);
+  } else {
+    initBoostUI();
+  }
 
-  // ---- 4. KEYBOARD BACK (Esc) ----------------------------
+  // ---- 3. KEYBOARD BACK (Esc) ----------------------------
+  // Registered at top level: previously it lived inside the readyState branch,
+  // so it was silently skipped whenever this script ran after parsing finished.
   // Desktop/Chromebook users had no way out of dialogs besides hunting for the X.
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
-    if (document.body.classList.contains('app-locked')) return;
+    if (document.body && document.body.classList.contains('app-locked')) return;
     const active = document.activeElement;
     if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
+    if (active && active.isContentEditable) return;
     if (typeof window.handleAppBackNavigation === 'function') {
       e.preventDefault();
       window.handleAppBackNavigation();
     }
   });
-  } else {
-    initBoostUI();
-  }
 })();
