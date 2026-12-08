@@ -5473,90 +5473,12 @@ window.onWordStudioSurahSelect = onWordStudioSurahSelect;
 // ============================================================
 // v3.6 UNIVERSAL ANDROID HARDWARE & BOTTOM BAR BACK NAVIGATION
 // ============================================================
-let appBackLastPressed = 0;
-
+// The single canonical handleAppBackNavigation lives in app_v4_master_overhaul.js.
+// This file only keeps the Android hardware-back hook and the bottom-bar delegate.
 function handleBottomBackClick() {
   if (typeof window.handleAppBackNavigation === 'function') window.handleAppBackNavigation();
 }
 window.handleBottomBackClick = handleBottomBackClick;
-
-function handleAppBackNavigation() {
-  // 0. If Mushaf Fullscreen is active, exit fullscreen first!
-  if (document.body.classList.contains('mushaf-fullscreen-active')) {
-    if (typeof toggleMushafFullscreen === 'function') {
-      toggleMushafFullscreen(false);
-    } else {
-      document.body.classList.remove('mushaf-fullscreen-active');
-    }
-    return true;
-  }
-
-  // 1. If side drawer is open, close it
-  const drawer = document.getElementById('androidSideDrawer');
-  if (drawer && (drawer.classList.contains('open') || drawer.classList.contains('active'))) {
-    if (typeof closeAndroidDrawer === 'function') closeAndroidDrawer();
-    return true;
-  }
-
-  // 2. If mistakes bottom sheet in Section 3 is open, close it
-  const mistakesSheet = document.getElementById('tarteelMistakesSheet');
-  if (mistakesSheet && mistakesSheet.style.display === 'flex') {
-    if (typeof closeTarteelMistakesSheet === 'function') closeTarteelMistakesSheet();
-    return true;
-  }
-
-  // 3. If any modal is open, close it
-  const modals = [
-    { id: 'surahPickerModal', fn: closeSurahPickerModal },
-    { id: 'namiPdfModal', fn: closeTafsirNamiPdfModal },
-    { id: 'mushafDesignModal', fn: closeMushafDesignSheet },
-    { id: 'appSettingsModal', fn: closeAppSettingsModal },
-    { id: 'typographyModal', fn: closeTypographyModal },
-    { id: 'khatmPlannerModal', fn: closeKhatmPlannerModal },
-    { id: 'quranSearchModal', fn: closeQuranSearchModal },
-    { id: 'bookmarksModal', fn: closeBookmarksModal },
-    { id: 'hujraLessonsModal', fn: (typeof window.QuranHujra?.closeModal === 'function') ? window.QuranHujra.closeModal : null }
-  ];
-  for (const m of modals) {
-    const el = document.getElementById(m.id);
-    if (el && (el.style.display === 'flex' || el.style.display === 'block')) {
-      if (typeof m.fn === 'function') m.fn();
-      else el.style.display = 'none';
-      return true;
-    }
-  }
-
-  // 4. If in dedicated Tafsir PDF reader, return to Tafsir section 4
-  const curTab = state.activeTab || state.currentTab || 'home';
-  if (curTab === 'tafsirPdf') {
-    switchMainTab('tafsir');
-    return true;
-  }
-
-  // 5. If in any subpage (not home), return to HOME!
-  if (curTab !== 'home') {
-    switchMainTab('home');
-    return true;
-  }
-
-  // 6. If already on HOME, double-press to exit gracefully
-  const now = Date.now();
-  if (now - appBackLastPressed < 2000) {
-    if (window.androidAppProxy && typeof window.androidAppProxy.exitApp === 'function') {
-      window.androidAppProxy.exitApp();
-    } else if (navigator.app && navigator.app.exitApp) {
-      navigator.app.exitApp();
-    }
-  } else {
-    appBackLastPressed = now;
-    const lang = window.currentAppLanguage || 'de';
-    const toastMsg = lang === 'ku' ? 'بۆ دەرچوون لە بەرنامە جارێکی تر گەڕانەوە دابگرە' : 
-                    (lang === 'en' ? 'Press back again to exit' : 'Zum Beenden noch einmal Zurück drücken');
-    if (typeof showToast === 'function') showToast(toastMsg);
-  }
-  return true;
-}
-window.handleAppBackNavigation = handleAppBackNavigation;
 
 // Hook hardware back button
 document.addEventListener('backbutton', function(e) {

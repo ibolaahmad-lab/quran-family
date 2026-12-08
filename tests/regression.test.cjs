@@ -68,3 +68,19 @@ test('Escape handler is registered even when the document is already parsed', ()
   keyHandlers[0]({ key: 'a', preventDefault() {} });
   assert.equal(backCalls, 1);
 });
+
+test('handleAppBackNavigation is defined exactly once (app_v4_master_overhaul.js)', () => {
+  const files = fs.readdirSync(ROOT).filter((f) => f.endsWith('.js') && !f.includes('data') && !f.startsWith('tafsir_nami'));
+  const defs = [];
+  for (const f of files) {
+    const src = read(f);
+    const n = (src.match(/function\s+handleAppBackNavigation\s*\(|window\.handleAppBackNavigation\s*=\s*(?:async\s+)?(?:function\b|\()/g) || []).length;
+    if (n) defs.push(`${f}:${n}`);
+  }
+  assert.deepEqual(defs, ['app_v4_master_overhaul.js:1']);
+});
+
+test('Tafsir hub back handling is a registered pre-hook, not a second handler', () => {
+  assert.match(read('tafsir_hub.js'), /window\.qfBackHooks\.push\(qkBackHook\)/);
+  assert.match(read('app_v4_master_overhaul.js'), /window\.qfBackHooks \|\| \[\]/);
+});

@@ -3228,34 +3228,30 @@
   function boot() {
     ensureCSS();
 
-    /* Own system Back whenever any QkHub layer / sheet / arc menu / dial is open */
-    var _hab = window.handleAppBackNavigation;
-    if (!_hab || !_hab.__qkHub) {
-      var _modalIds = ['surahPickerModal','namiPdfModal','mushafDesignModal','appSettingsModal','typographyModal','khatmPlannerModal','quranSearchModal','bookmarksModal','hujraLessonsModal'];
-      window.handleAppBackNavigation = function () {
-        for (var _i = 0; _i < _modalIds.length; _i++) {
-          var _el = document.getElementById(_modalIds[_i]);
-          if (_el && (_el.style.display === 'flex' || _el.style.display === 'block')) {
-            if (_hab) return _hab.apply(this, arguments);
-            return true;
-          }
-        }
-        if (popHandledTick || skipPop > 0) return true;
-        /* Called from a popstate listener = the system Back button: history has ALREADY moved back one entry, so
-           only close the layer. Calling history.back() here again used to throw the user out of the whole app. */
-        var live = null;
-        try { live = window.event; } catch (e) {}
-        var fromPop = !!(live && live.type === 'popstate');
-        if (stack.length > 0) {
-          if (fromPop) { popHandledTick = true; setTimeout(function () { popHandledTick = false; }, 0); }
-          QkL.closeTop(!fromPop);
-          return true;
-        }
-        return _hab ? _hab.apply(this, arguments) : false;
-      };
-      window.handleAppBackNavigation.__qkHub = 1;
-      window.handleBottomBackClick = window.handleAppBackNavigation;
-    }
+    /* Own system Back whenever any QkHub layer / sheet / arc menu / dial is open.
+       Registered as a pre-hook of the single canonical handleAppBackNavigation (app_v4_master_overhaul.js).
+       Returns false when it does not handle Back, so the canonical handler continues (modals, views, exit). */
+    var _modalIds = ['surahPickerModal','namiPdfModal','mushafDesignModal','appSettingsModal','typographyModal','khatmPlannerModal','quranSearchModal','bookmarksModal','hujraLessonsModal'];
+    var qkBackHook = function () {
+      for (var _i = 0; _i < _modalIds.length; _i++) {
+        var _el = document.getElementById(_modalIds[_i]);
+        if (_el && (_el.style.display === 'flex' || _el.style.display === 'block')) return false;
+      }
+      if (popHandledTick || skipPop > 0) return true;
+      /* Called from a popstate listener = the system Back button: history has ALREADY moved back one entry, so
+         only close the layer. Calling history.back() here again used to throw the user out of the whole app. */
+      var live = null;
+      try { live = window.event; } catch (e) {}
+      var fromPop = !!(live && live.type === 'popstate');
+      if (stack.length > 0) {
+        if (fromPop) { popHandledTick = true; setTimeout(function () { popHandledTick = false; }, 0); }
+        QkL.closeTop(!fromPop);
+        return true;
+      }
+      return false;
+    };
+    window.qfBackHooks = window.qfBackHooks || [];
+    if (window.qfBackHooks.indexOf(qkBackHook) < 0) window.qfBackHooks.push(qkBackHook);
 
     /* ALWAYS route renderTafsirStudio through QkHub when enabled (fixes Bug #2!) */
     if (typeof window.renderTafsirStudio === 'function' && !window.renderTafsirStudio.__qk) {

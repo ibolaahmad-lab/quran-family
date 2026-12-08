@@ -129,6 +129,11 @@
       if (document.body.classList.contains('app-locked')) {
         return true;
       }
+      // Pre-hooks (e.g. Tafsir QkHub layers) run first; a hook returns true when it handled Back.
+      const backHooks = window.qfBackHooks || [];
+      for (let hi = 0; hi < backHooks.length; hi++) {
+        if (typeof backHooks[hi] === 'function' && backHooks[hi]()) return true;
+      }
       // 0. If Mushaf Fullscreen is active, exit fullscreen first!
       if (document.body.classList.contains('mushaf-fullscreen-active')) {
         if (typeof toggleMushafFullscreen === 'function') {
