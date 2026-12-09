@@ -209,7 +209,23 @@
     return prev[b.length];
   }
 
+  // Verse matching via qf_quran_match.js when loaded.
+  // CONTRACT (approved by owner/specialist): never returns null. Returns the best
+  // candidate; confident === false means DISPLAY ONLY. Only confident === true may
+  // select a verse, move position or advance highlighting (see QFQuranMatch.acceptVerse).
+  const QF_MATCHER_ENABLED = true;
+  let qfVerseIndex = null;
+  const QF_NO_MATCH = { surah: 0, ayah: 0, rank: 0, coverage: 0, shared: 0, words: 0, confident: false };
   function matchQuran(text) {
+    if (QF_MATCHER_ENABLED && window.QFQuranMatch && typeof QURAN_ALL_PAGES !== 'undefined') {
+      if (!qfVerseIndex) qfVerseIndex = window.QFQuranMatch.createIndex().buildFromPages(QURAN_ALL_PAGES);
+      return qfVerseIndex.match(text) || Object.assign({}, QF_NO_MATCH);
+    }
+    const legacy = matchQuranLegacy(text);
+    return legacy || Object.assign({}, QF_NO_MATCH);
+  }
+
+  function matchQuranLegacy(text) {
     const q = tokenizeAr(text);
     if (!q.length) return null;
     const idx = buildVerseIndex();
@@ -904,7 +920,7 @@
         <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:0.66rem;color:#94a3b8;">
           <span>${t('latency')}: ${r.ms != null ? r.ms + ' ms' : '—'}</span>
           <span>${t('wer')}: ${r.wer != null ? r.wer + ' / ' + r.refWords : '—'}</span>
-          <span>${r.match ? r.match.surah + ':' + r.match.ayah : '—'}</span>
+          <span>${r.match && r.match.surah ? (r.match.confident ? '' : '~') + r.match.surah + ':' + r.match.ayah : '—'}</span>
           <span>${r.offline ? t('offline') : t('online')}</span>
         </div>
         ${r.note ? `<div style="font-size:0.66rem;color:#fbbf24;">${r.note}</div>` : ''}

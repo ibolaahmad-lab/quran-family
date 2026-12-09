@@ -1690,6 +1690,14 @@
     openEngineSettingsModal();
   }
 
+  // Public matcher: uses qf_quran_match.js when loaded (strict; F2/F3 rejected).
+  // The live aligner keeps the legacy phonetic-tolerant doQuranWordsMatch below.
+  const QF_MATCHER_ENABLED = true;
+  function qfDoQuranWordsMatch(spoken, target) {
+    if (QF_MATCHER_ENABLED && window.QFQuranMatch) return window.QFQuranMatch.doQuranWordsMatch(spoken, target);
+    return doQuranWordsMatch(spoken, target);
+  }
+
   const QuranVoiceAI = {
     getEngine: () => activeEngineId,
     setEngine: changeActiveEngine,
@@ -1705,7 +1713,7 @@
     normalizeMuqattaatPhrase,
     tokenizeQuranText,
     extractCleanVerseWords,
-    doQuranWordsMatch,
+    doQuranWordsMatch: qfDoQuranWordsMatch,
     stripOpeningFormulas,
     createRecitationAligner,
     downsampleTo16k,
