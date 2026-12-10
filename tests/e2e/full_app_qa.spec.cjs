@@ -48,6 +48,8 @@ async function openUnlocked(page) {
   await expect(page.locator('#familyLockScreen')).toBeVisible();
   await unlock(page, TEST_PIN);
   await expect(page.locator('body')).not.toHaveClass(/app-locked/);
+  // history bridge initialises right after the gate opens (needed before any Back)
+  await page.waitForFunction(() => history.state && history.state.qf === true);
 }
 
 test.describe('Full App QA Pass', () => {
@@ -446,11 +448,12 @@ test.describe('Full App QA Pass', () => {
   // DOCUMENTED QA FAILURES (REPORT-ONLY PASS: tracked via test.fail)
   // ===========================================================================
   test('QA-FAIL-01: Browser Back after switching tabs via switchMainTab should stay inside the app', async ({ page }) => {
-    test.fail(true, 'QA-FAIL-01: pushNavHistory does not call history.pushState, so Browser Back exits the app');
+    // Resolved: covered by tests/e2e/back_navigation.spec.cjs (asserting, not report-only).
     await openUnlocked(page);
     await page.evaluate(() => window.switchMainTab('khatm'));
     await page.goBack().catch(() => {});
     expect(page.url()).toContain('index.html');
+    expect(await page.evaluate(() => document.querySelector('.tab-pane.active')?.id)).toBe('paneHome');
   });
 
   test('QA-FAIL-02: View audio players should stop playing when switching to another main tab', async ({ page }) => {
