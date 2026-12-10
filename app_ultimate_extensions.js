@@ -2535,6 +2535,23 @@ function v3ScoreVerseForTokens(verse, tokens) {
   return seen.size / normWords.length;
 }
 
+// Counts spoken tokens that match the verse IN ORDER (greedy, one-pass).
+// Uses the same word source and comparison as v3ScoreVerseForTokens
+// (getCleanTarteelVerseParts().normWords), so gate and score cannot disagree.
+function v3CountMatchedTokens(verse, tokens) {
+  if (!verse || !tokens || !tokens.length) return 0;
+  const { normWords } = getCleanTarteelVerseParts(verse);
+  if (!normWords || !normWords.length) return 0;
+  let vi = 0, matched = 0;
+  for (const t of tokens) {
+    if (!t) continue;
+    for (let j = vi; j < normWords.length; j++) {
+      if (normWords[j] === t) { matched++; vi = j + 1; break; }
+    }
+  }
+  return matched;
+}
+
 function v3GuessSpokenVerse(tokens) {
   const verses = getTarteelVersesForPage(tarteelState.page) || [];
   let best = null;
@@ -2644,24 +2661,60 @@ function feedTarteelDeltaTokens(deltaTokens, rawDisplayText) {
       }
       tokensQueue = carryTokens;
     } else {
-      // No word progress on the pinned ayah: if the reciter clearly moved on to a
-      // LATER verse, follow them instead of staying locked on the old target.
+      // --- P1 v2 (F-19): evidence-based verse-jump gate -----------------
+      // Decision lives in qf_jump_gate.js (pure, unit-tested). Evidence is
+      // matchedTokens: spoken words that really matched the guessed verse.
       const guess = v3GuessSpokenVerse(tokensQueue);
-      if (guess && guess.score >= 0.6) {
-        const sameTarget = (guess.verse.num === targetV.num && guess.verse.surahNum === targetV.surahNum);
-        const targetScore = v3ScoreVerseForTokens(targetV, tokensQueue);
-        if (!sameTarget && targetScore <= 0.35) {
-          tarteelState.surah = guess.verse.surahNum;
-          tarteelState.targetAyah = guess.verse.num;
-          tarteelAlignedKey = '';
-          syncTarteelAlignerToTarget(true);
-          onAyahSuccessfullyRecognized(guess.verse, rawDisplayText || tokensQueue.join(' '));
-          if (tarteelState.isRecording && tarteelState.reciteMode === 'continuous') {
-            tokensQueue = [];
+      if (guess && guess.verse) {
+        const sameTarget = (
+          guess.verse.num === targetV.num &&
+          guess.verse.surahNum === targetV.surahNum
+        );
+
+        if (!sameTarget) {
+          const targetScore = v3ScoreVerseForTokens(targetV, tokensQueue);
+          const matchedTokens = v3CountMatchedTokens(guess.verse, tokensQueue);
+
+          const decision = window.QFJumpGate.explain({
+            sameTarget: sameTarget,
+            recitedSoFar: tarteelState.revealedWords[targetKey] || 0,
+            tokensSeen: Array.isArray(tokensQueue) ? tokensQueue.length : 0,
+            matchedTokens: matchedTokens,
+            guessScore: guess.score,
+            targetScore: targetScore
+          });
+
+          if (tarteelState.debugJumpGate) {
+            console.debug('[QF jump-gate]', decision || 'ALLOW', {
+              from: targetV.surahNum + ':' + targetV.num,
+              to: guess.verse.surahNum + ':' + guess.verse.num,
+              matchedTokens: matchedTokens,
+              tokensSeen: tokensQueue.length,
+              guessScore: guess.score,
+              targetScore: targetScore
+            });
+          }
+
+          if (decision === '') {
+            // F-20: retarget only. An accepted jump never completes the guessed
+            // ayah; only res.isComplete does. The same tokens are re-fed to the
+            // new target's aligner on the next iteration.
+            tarteelState.surah = guess.verse.surahNum;
+            tarteelState.targetAyah = guess.verse.num;
+            v3ClearAyahSilenceTimer();
+            if (tarteelState._svAdvanceTimer) {
+              clearTimeout(tarteelState._svAdvanceTimer);
+              tarteelState._svAdvanceTimer = null;
+            }
+            tarteelAlignedKey = '';
+            syncTarteelAlignerToTarget(true);
+            renderTarteelMushafPage();
+            updateTarteelStatusText(getTarteelText(tarteelState.reciteMode === 'single' ? 'singleModeDesc' : 'contModeDesc', tarteelState.targetAyah));
             continue;
           }
         }
       }
+      // --- end P1 v2 ----------------------------------------------------
 
       // Nearly finished (1–2 words left) but the stream only repeats words we
       // already matched: count consecutive stalls and close the ayah so the
