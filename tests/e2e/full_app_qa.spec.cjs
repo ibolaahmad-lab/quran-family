@@ -401,16 +401,24 @@ test.describe('Full App QA Pass', () => {
   test('9. PWA install prompt, Service Worker registration without reload loop, and Offline reload', async ({ browser }) => {
     const ctx = await browser.newContext({ serviceWorkers: 'allow' });
     const page = await ctx.newPage();
-    let docNavigations = 0;
-    page.on('framenavigated', (f) => {
-      if (f === page.mainFrame() && f.url().includes('index.html')) docNavigations++;
-    });
+    // Count real document loads. framenavigated also fires for same-document
+    // history entries (the tab history bridge), which are not reloads.
+    let docLoads = 0;
+    page.on('load', () => { docLoads++; });
+    const pageErrors = [];
+    const consoleErrors = [];
+    page.on('pageerror', (e) => pageErrors.push(e.message));
+    page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
 
     await routeGateFixture(page);
     await page.goto('/index.html', { waitUntil: 'load' });
     await unlock(page, TEST_PIN);
     await expect(page.locator('body')).not.toHaveClass(/app-locked/);
+    // A real reload would wipe this marker; history entries do not.
+    await page.evaluate(() => { window.__noReloadMarker = 1; });
     await page.waitForTimeout(1800);
+    expect(await page.evaluate(() => window.__noReloadMarker)).toBe(1);
+    expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
 
     const swAndPwa = await page.evaluate(async () => {
       await navigator.serviceWorker.ready;
@@ -427,7 +435,9 @@ test.describe('Full App QA Pass', () => {
       return { regCount: regs.length, shown, promptTriggered };
     });
 
-    expect(docNavigations).toBe(1);
+    expect(docLoads).toBe(1);
+    expect(pageErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
     expect(swAndPwa.regCount).toBe(1);
     expect(swAndPwa.shown).toBe(true);
     expect(swAndPwa.promptTriggered).toBe(true);
