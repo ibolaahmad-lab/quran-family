@@ -299,6 +299,10 @@ function stopDailyVerseAudio() {
   if (v) renderFullDailyVerse(v, 0);
 }
 window.stopDailyVerseAudio = stopDailyVerseAudio;
+// QA-FAIL-02: pause (not reset) the daily verse when the user leaves the home view.
+window.pauseDailyVerseAudioIfPlaying = function () {
+  if (dailyVerseAudioObj && !dailyVerseAudioObj.paused) { try { dailyVerseAudioObj.pause(); } catch (e) {} }
+};
 
 function toggleDailyVerseAudio() {
   const v = getCurrentDailyVerse();

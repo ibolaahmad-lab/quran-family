@@ -127,6 +127,26 @@
       }
     });
 
+    // QA-FAIL-02: view-scoped audio (Mushaf / word-by-word on the shared
+    // mainQuranAudio, tafsir-Nami YouTube) pauses when the user leaves its view.
+    // The corner tafsir player (#qkPl / currentTafsirAudio) is intentional and untouched.
+    try {
+      const audioOwner = { mushaf: 'mushaf', wordStudio: 'wordStudio', tafsirNami: 'tafsir' };
+      const src = window.state && window.state.playbackSource;
+      if (src && audioOwner[src] && audioOwner[src] !== target && window.state.isPlaying) {
+        if (src === 'tafsirNami' && typeof window.pauseTafsirNamiAudio === 'function') {
+          window.pauseTafsirNamiAudio();
+        } else if (window.mainQuranAudio && !window.mainQuranAudio.paused) {
+          window.mainQuranAudio.pause();
+        }
+        window.state.isPlaying = false;
+        if (typeof updateDockDisplay === 'function') updateDockDisplay();
+      }
+    } catch (e) {}
+
+    if (target !== 'home' && typeof window.pauseDailyVerseAudioIfPlaying === 'function') {
+      try { window.pauseDailyVerseAudioIfPlaying(); } catch (e) {}
+    }
     try {
       localStorage.setItem('quran_active_tab', target);
     } catch (e) {}
