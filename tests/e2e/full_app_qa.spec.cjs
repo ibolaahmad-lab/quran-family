@@ -466,8 +466,7 @@ test.describe('Full App QA Pass', () => {
     expect(await page.evaluate(() => document.querySelector('.tab-pane.active')?.id)).toBe('paneHome');
   });
 
-  test('QA-FAIL-02: View audio players should stop playing when switching to another main tab', async ({ page }) => {
-    test.fail(true, 'QA-FAIL-02: switchMainTab leaves view audio players playing in the background');
+  test('QA-FAIL-02: View audio should stop when leaving its main tab, corner player untouched', async ({ page }) => {
     await stubAudioAndTrackInstances(page);
     await openUnlocked(page);
     const playingAfterLeave = await page.evaluate(async () => {
@@ -479,6 +478,76 @@ test.describe('Full App QA Pass', () => {
       return window.__qaAudios.filter((a) => !a.paused && !a.ended).length;
     });
     expect(playingAfterLeave).toBe(0);
+  });
+
+  test('QA-FAIL-02: leaving Mushaf pauses audio, return does not auto-resume, corner tafsir keeps playing', async ({ page }) => {
+    await stubAudioAndTrackInstances(page);
+    await openUnlocked(page);
+    const r = await page.evaluate(async () => {
+      const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+      const out = {};
+      window.switchMainTab('mushaf');
+      window.toggleMushafAudioPlay();
+      await wait(250);
+      out.mushafPlaying = window.__qaAudios.filter((a) => !a.paused && !a.ended).length;
+      window.switchMainTab('khatm');
+      await wait(150);
+      out.afterLeave = window.__qaAudios.filter((a) => !a.paused && !a.ended).length;
+      window.switchMainTab('mushaf');
+      await wait(150);
+      out.afterReturn = window.__qaAudios.filter((a) => !a.paused && !a.ended).length;
+      window.switchMainTab('khatm');
+      window.switchMainTab('mushaf');
+      window.switchMainTab('khatm');
+      await wait(150);
+      out.afterDoubleVisit = window.__qaAudios.filter((a) => !a.paused && !a.ended).length;
+      // corner tafsir player is intentional and persistent: tab change must not stop it
+      const corner = new window.Audio('https://everyayah.com/data/Alafasy_128kbps/002001.mp3');
+      window.currentTafsirAudio = corner;
+      await corner.play().catch(() => {});
+      window.switchMainTab('home');
+      await wait(150);
+      out.cornerAfterTabChange = !corner.paused;
+      return out;
+    });
+    expect(r.mushafPlaying).toBe(1);
+    expect(r.afterLeave).toBe(0);
+    expect(r.afterReturn).toBe(0);
+    expect(r.afterDoubleVisit).toBe(0);
+    expect(r.cornerAfterTabChange).toBe(true);
+  });
+
+  test('QA-FAIL-02: word-by-word and daily-verse audio stop on leave and do not auto-resume', async ({ page }) => {
+    await stubAudioAndTrackInstances(page);
+    await openUnlocked(page);
+    const r = await page.evaluate(async () => {
+      const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+      const playing = () => window.__qaAudios.filter((a) => !a.paused && !a.ended).length;
+      const out = {};
+      window.switchMainTab('wordStudio');
+      window.toggleWordStudioAudioPlay();
+      await wait(250);
+      out.wsBefore = playing();
+      window.switchMainTab('khatm');
+      await wait(150);
+      out.wsAfterLeave = playing();
+      window.switchMainTab('wordStudio');
+      await wait(150);
+      out.wsAfterReturn = playing();
+      window.switchMainTab('home');
+      window.playDailyVerseAudio();
+      await wait(250);
+      out.dvBefore = playing();
+      window.switchMainTab('khatm');
+      await wait(150);
+      out.dvAfterLeave = playing();
+      return out;
+    });
+    expect(r.wsBefore).toBe(1);
+    expect(r.wsAfterLeave).toBe(0);
+    expect(r.wsAfterReturn).toBe(0);
+    expect(r.dvBefore).toBe(1);
+    expect(r.dvAfterLeave).toBe(0);
   });
 
   test('QA-FAIL-03: Escape key should close the PWA Smart Install overlay (#pwaSmartInstallOverlay)', async ({ page }) => {
