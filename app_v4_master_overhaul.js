@@ -23,15 +23,58 @@
   window.activeSpiritualSubView = 'hub'; // 'hub' | 'dalail_list' | 'dalail_reader' | 'burda_list' | 'burda_reader' | 'duas_reader'
   let lastBackExitAttempt = 0;
 
-  function pushNavHistory(entry) {
-    if (!entry) return;
-    const top = window.appNavStack[window.appNavStack.length - 1];
-    if (top !== entry) {
-      window.appNavStack.push(entry);
-      if (window.appNavStack.length > 35) {
-        window.appNavStack.splice(1, window.appNavStack.length - 35);
-      }
+  // ------------------------------------------------------------------
+  // HISTORY BRIDGE — ONE history entry per real navigation.
+  // Shared by tab switches and the drawer (same mechanism: history.pushState with a
+  // {qf:true, idx} state). appNavStack stays the source of truth for "where was I";
+  // each stack growth writes exactly one entry, so browser Back / Escape pops one step.
+  // ------------------------------------------------------------------
+  let qfHistIdx = 0;
+  let qfHistReady = false;
+  let qfSuppressPop = 0;      // popstate events we caused ourselves (history.back())
+  let qfInPop = false;        // true while the popstate listener runs handleAppBackNavigation
+  let qfDrawerEntryPending = false; // drawer already wrote the entry for this navigation
+  let qfCurEntry = null;
+  const qfIsLocked = () => document.body.classList.contains('app-locked');
+
+  function qfWriteEntry(state, replace) {
+    const st = Object.assign({ qf: true }, state);
+    try { if (replace) history.replaceState(st, ''); else history.pushState(st, ''); } catch (e) {}
+    qfHistIdx = st.idx;
+    qfCurEntry = st;
+  }
+  function pushAppHistoryEntry(state) {
+    if (!qfHistReady || qfIsLocked()) return;
+    qfWriteEntry(Object.assign({}, state, { idx: qfHistIdx + 1 }), false);
+  }
+  function initAppHistory() {
+    if (qfHistReady || qfIsLocked()) return;
+    qfHistReady = true;
+    const cur = history.state;
+    if (cur && cur.qf && typeof cur.idx === 'number') { // reload: entries already exist
+      qfHistIdx = cur.idx;
+      qfCurEntry = cur;
+      return;
     }
+    qfWriteEntry({ kind: 'base', idx: 0 }, true);
+    const stack = window.appNavStack || ['home'];
+    stack.forEach(function (t) {
+      if (typeof t === 'string' && !/^(drawer|hub):/.test(t)) pushAppHistoryEntry({ kind: 'tab', target: t });
+    });
+    if (qfHistIdx === 0) pushAppHistoryEntry({ kind: 'tab', target: 'home' });
+  }
+
+  function pushNavHistory(entry) {
+    if (!entry) return false;
+    const top = window.appNavStack[window.appNavStack.length - 1];
+    if (top === entry) return false;
+    window.appNavStack.push(entry);
+    if (window.appNavStack.length > 35) {
+      window.appNavStack.splice(1, window.appNavStack.length - 35);
+    }
+    if (qfDrawerEntryPending) qfDrawerEntryPending = false; // the drawer wrote this entry
+    else pushAppHistoryEntry({ kind: 'tab', target: entry });
+    return true;
   }
   window.pushNavHistory = pushNavHistory;
 
@@ -123,16 +166,18 @@
   };
 
   // Master Bulletproof Step-by-Step Back Handler
-  function handleAppBackNavigation() {
+  // Returns what the Back press did: 'layer' (closed a modal/sheet/sub-view), 'tab' (went back one
+  // navigation step), 'root' / 'exit' (already at the first tab), 'locked', or 'none' (layersOnly).
+  function qfBackSteps(layersOnly) {
     try {
       // Never allow Back button to dismiss the private PIN lock screen
       if (document.body.classList.contains('app-locked')) {
-        return true;
+        return 'locked';
       }
       // Pre-hooks (e.g. Tafsir QkHub layers) run first; a hook returns true when it handled Back.
       const backHooks = window.qfBackHooks || [];
       for (let hi = 0; hi < backHooks.length; hi++) {
-        if (typeof backHooks[hi] === 'function' && backHooks[hi]()) return true;
+        if (typeof backHooks[hi] === 'function' && backHooks[hi]()) return 'layer';
       }
       // 0. If Mushaf Fullscreen is active, exit fullscreen first!
       if (document.body.classList.contains('mushaf-fullscreen-active')) {
@@ -141,7 +186,7 @@
         } else {
           document.body.classList.remove('mushaf-fullscreen-active');
         }
-        return true;
+        return 'layer';
       }
 
       // 1. If side drawer is open, close it first
@@ -149,20 +194,20 @@
       if (drawer && (drawer.classList.contains('open') || drawer.classList.contains('active'))) {
         if (typeof closeAndroidDrawer === 'function') closeAndroidDrawer();
         else drawer.classList.remove('open', 'active');
-        return true;
+        return 'layer';
       }
 
       // 2. If Section 3 Mistakes Bottom Sheet is open, close it
       const mistakesSheet = document.getElementById('tarteelMistakesSheetModal');
       if (mistakesSheet && mistakesSheet.style.display && mistakesSheet.style.display !== 'none') {
         mistakesSheet.style.display = 'none';
-        return true;
+        return 'layer';
       }
 
       // 2b. Hujra lessons: step back through levels (player → lessons → categories → scholars → close)
       try {
         if (window.QuranHujra && typeof window.QuranHujra.goBack === 'function' && window.QuranHujra.goBack()) {
-          return true;
+          return 'layer';
         }
       } catch (e) {}
 
@@ -211,7 +256,7 @@
         if (id === 'hujraInAppPlayerModal' && window.QuranHujra && typeof window.QuranHujra.closePlayerModal === 'function') {
           try { window.QuranHujra.closePlayerModal(); } catch (e) {}
         }
-        return true;
+        return 'layer';
       }
 
       const curTab = (window.state && (window.state.activeTab || window.state.currentTab)) || 'home';
@@ -220,11 +265,11 @@
       if (curTab === 'dhikr') {
         if (window.activeSpiritualSubView === 'dalail_reader') {
           openSpiritualMode('dalail_list', true);
-          return true;
+          return 'layer';
         }
         if (window.activeSpiritualSubView === 'burda_reader') {
           openSpiritualMode('burda_list', true);
-          return true;
+          return 'layer';
         }
       }
 
@@ -232,8 +277,10 @@
       if (curTab === 'tajweed' && window.activeTajweedCategoryId) {
         window.activeTajweedCategoryId = null;
         renderDedicatedTajweed();
-        return true;
+        return 'layer';
       }
+
+      if (layersOnly) return 'none';
 
       // 6. From Tafsir Nami PDF Book Reader -> always return directly to Tafsir Studio (Point 15)
       if (curTab === 'tafsirPdf') {
@@ -241,7 +288,7 @@
           window.appNavStack.pop();
         }
         window.switchMainTab('tafsir', true);
-        return true;
+        return 'tab';
       }
 
       // 7. Pop navigation stack to return to previous menu, drawer, or category hub
@@ -252,15 +299,15 @@
           window.appNavStack.pop(); // pop drawer
           const groupToOpen = prev.replace('drawer:', '');
           openAndroidDrawer(groupToOpen);
-          return true;
+          return 'tab';
         } else if (prev.startsWith('hub:')) {
           const hubName = prev.replace('hub:', '');
           window.switchMainTab('home', true);
           openCategoryHub(hubName, true);
-          return true;
+          return 'tab';
         } else {
           window.switchMainTab(prev, true);
-          return true;
+          return 'tab';
         }
       }
 
@@ -270,16 +317,18 @@
           const groupToOpen = window.lastDrawerNavState.groupId;
           window.lastDrawerNavState = null;
           openAndroidDrawer(groupToOpen);
-          return true;
+          return 'tab';
         }
         window.appNavStack = ['home'];
         window.switchMainTab('home', true);
-        return true;
+        return 'tab';
       }
 
       // 9. Already on Home: require double press within 2 seconds to exit app
       const now = Date.now();
+      let didExit = false;
       if (now - lastBackExitAttempt < 2000) {
+        didExit = true;
         if (window.androidAppProxy && typeof window.androidAppProxy.exitApp === 'function') {
           window.androidAppProxy.exitApp();
         } else if (navigator.app && typeof navigator.app.exitApp === 'function') {
@@ -293,13 +342,81 @@
           : (lang === 'en' ? 'Press back again to exit' : 'Zum Beenden noch einmal Zurück drücken');
         if (typeof showToast === 'function') showToast(msg);
       }
-      return true;
+      return didExit ? 'exit' : 'root';
     } catch (err) {
       console.error('Back navigation error caught safely:', err);
       if (typeof baseSwitchTab === 'function') baseSwitchTab('home');
-      return true;
+      return 'tab';
     }
   }
+
+  // Public single entry point (Escape key, bottom back button, popstate share it).
+  function handleAppBackNavigation() {
+    const kind = qfBackSteps(false);
+    window.__qfLastBackKind = kind;
+    // Called from Escape / UI (not from popstate): keep the browser history in step.
+    if (!qfInPop && kind === 'tab' && qfHistReady && qfHistIdx > 0) {
+      qfSuppressPop++;
+      try { history.back(); } catch (e) { qfSuppressPop--; }
+    }
+    return kind;
+  }
+
+  window.addEventListener('popstate', function (e) {
+    const st = e.state;
+    if (qfSuppressPop > 0) {
+      qfSuppressPop--;
+      if (st && st.qf) { qfHistIdx = st.idx; qfCurEntry = st; }
+      return;
+    }
+    if (qfIsLocked()) return; // the gate stays closed; Back never bypasses it
+    const landed = (st && st.qf && typeof st.idx === 'number') ? st.idx : null;
+    const left = qfHistIdx;
+    const leftEntry = qfCurEntry;
+
+    // Forward button: follow the entry we landed on.
+    if (landed !== null && landed > left) {
+      qfHistIdx = landed;
+      qfCurEntry = st;
+      if (st.target && (st.kind === 'tab' || st.kind === 'drawer')) {
+        const stack = window.appNavStack;
+        if (stack[stack.length - 1] !== st.target) stack.push(st.target);
+        window.switchMainTab(st.target, true);
+      }
+      return;
+    }
+
+    // We popped an auxiliary token (fullscreen / sheet layer) stacked above our entry,
+    // or an entry we do not own: only close layers, never change tab.
+    const auxOnly = (landed === null) || (landed === left);
+    let kind;
+    qfInPop = true;
+    try { kind = qfBackSteps(auxOnly); } finally { qfInPop = false; }
+    window.__qfLastBackKind = kind;
+    if (auxOnly || kind === 'locked' || kind === 'none') return;
+
+    if (kind === 'tab') { qfHistIdx = landed; qfCurEntry = st; return; }
+
+    if (kind === 'layer') {
+      // A modal/sheet/sub-view closed but the tab did not change: put the entry back.
+      qfHistIdx = landed; qfCurEntry = st;
+      pushAppHistoryEntry({ kind: leftEntry && leftEntry.kind || 'tab', target: leftEntry && leftEntry.target, group: leftEntry && leftEntry.group });
+      return;
+    }
+
+    // First tab: stay in the app (toast already shown); a second press within 2 s really leaves.
+    qfHistIdx = landed; qfCurEntry = st;
+    if (kind === 'exit') { try { history.back(); } catch (e2) {} return; }
+    pushAppHistoryEntry({ kind: 'tab', target: 'home' });
+  });
+
+  (function qfBootHistory() {
+    if (!qfIsLocked()) { initAppHistory(); return; }
+    const mo = new MutationObserver(function () {
+      if (!qfIsLocked()) { mo.disconnect(); setTimeout(initAppHistory, 0); }
+    });
+    mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  })();
 
   window.handleAppBackNavigation = handleAppBackNavigation;
   window.handleBottomBackClick = handleAppBackNavigation;
@@ -665,22 +782,24 @@
       target: target,
       timestamp: Date.now()
     };
-    if (Array.isArray(window.appNavStack)) {
-      const top = window.appNavStack[window.appNavStack.length - 1];
-      if (!top || !top.startsWith('drawer:')) {
-        window.appNavStack.push('drawer:' + groupId);
-      }
+    // The drawer writes at most one entry here; switchMainTab -> pushNavHistory must not write a second.
+    const stackArr = Array.isArray(window.appNavStack) ? window.appNavStack : null;
+    const topEntry = stackArr ? stackArr[stackArr.length - 1] : null;
+    const wroteEntry = !stackArr || !topEntry || !String(topEntry).startsWith('drawer:');
+    if (wroteEntry) {
+      if (stackArr) stackArr.push('drawer:' + groupId);
+      pushAppHistoryEntry({ kind: 'drawer', group: groupId, target: target });
     }
+    qfDrawerEntryPending = wroteEntry;
     try {
-      history.pushState({ source: 'drawer', group: groupId, target: target }, '');
-    } catch (e) {}
-
-    closeAndroidDrawer();
-
-    if (typeof subAction === 'function') {
-      subAction();
-    } else if (target) {
-      window.switchMainTab(target);
+      closeAndroidDrawer();
+      if (typeof subAction === 'function') {
+        subAction();
+      } else if (target) {
+        window.switchMainTab(target);
+      }
+    } finally {
+      qfDrawerEntryPending = false;
     }
   }
   window.openItemFromDrawer = openItemFromDrawer;
@@ -6148,9 +6267,4 @@
   };
 
 
-// Universal PopState Hook for Back Button
-window.addEventListener('popstate', function (e) {
-  if (typeof window.handleAppBackNavigation === 'function') {
-    window.handleAppBackNavigation();
-  }
-});
+// (popstate is handled inside the history bridge near handleAppBackNavigation)
