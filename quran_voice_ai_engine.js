@@ -16,26 +16,46 @@
   const STORAGE_ENGINE_KEY = 'quran_voice_engine';
   const STORAGE_OFFLINE_TIER_KEY = 'quran_offline_model_tier';
 
-  // Cloudflare Workers Secure Proxy Endpoint (API key lives ONLY in Cloudflare Secret GROQ_API_KEY)
+  // --- R4 (v3_r120): cloud transcription goes through the proxy; the key never
+  // lives in localStorage. Direct browser -> api.groq.com is disabled by default.
   const GROQ_PROXY_URL = (typeof window.QURAN_GROQ_PROXY_URL === 'string' && window.QURAN_GROQ_PROXY_URL.trim())
     ? window.QURAN_GROQ_PROXY_URL.trim()
     : 'https://quran-voice-proxy.YOUR-SUBDOMAIN.workers.dev/api/transcribe';
-
-  // Optional user-supplied Groq key: the shipped proxy is a placeholder, so the
-  // cloud engine is enabled either by a real proxy URL or by a key the user pastes
-  // into the engine dialog (kept locally, sent only to api.groq.com).
   const GROQ_DIRECT_URL = 'https://api.groq.com/openai/v1/audio/transcriptions';
-  const GROQ_KEY_STORAGE = 'quran_groq_api_key';
+  const GROQ_KEY_STORAGE = 'quran_groq_api_key';          // legacy; purged on load
+  const GROQ_KEY_SESSION = 'quran_groq_api_key_session';  // ephemeral, per-tab only
+  const CLOUD_DIRECT_ALLOWED =
+    (typeof window.QURAN_ALLOW_DIRECT_GROQ === 'boolean') ? window.QURAN_ALLOW_DIRECT_GROQ : false;
+
+  // Purge any previously stored key (legacy localStorage entry).
+  try {
+    if (localStorage.getItem(GROQ_KEY_STORAGE) != null) {
+      localStorage.removeItem(GROQ_KEY_STORAGE);
+      console.info('[QF R4] removed persisted Groq key from localStorage');
+    }
+  } catch (e) {}
+
   function getGroqKey() {
-    try { return (localStorage.getItem(GROQ_KEY_STORAGE) || '').trim(); } catch (e) { return ''; }
+    // Ephemeral, per-tab. Never persisted.
+    try { return sessionStorage.getItem(GROQ_KEY_SESSION) || ''; }
+    catch (e) { return ''; }
   }
   function setGroqKey(key) {
+    // Writes sessionStorage (not localStorage), so saveGroqKey() and getGroqKey() agree.
     try {
       const k = String(key || '').trim();
-      if (k) localStorage.setItem(GROQ_KEY_STORAGE, k); else localStorage.removeItem(GROQ_KEY_STORAGE);
+      if (k) sessionStorage.setItem(GROQ_KEY_SESSION, k); else sessionStorage.removeItem(GROQ_KEY_SESSION);
     } catch (e) {}
   }
-  function isCloudConfigured() { return CLOUD_ENGINE_CONFIGURED || !!getGroqKey(); }
+  // Direct path only when explicitly opted in AND a key exists in this tab.
+  function directKeyUsable() { return CLOUD_DIRECT_ALLOWED && !!getGroqKey(); }
+  // Proxy first; direct Groq only when opted in. Returns '' when neither is usable.
+  function cloudTranscribeUrl() {
+    if (CLOUD_ENGINE_CONFIGURED) return GROQ_PROXY_URL;
+    if (directKeyUsable()) return GROQ_DIRECT_URL;
+    return '';
+  }
+  function isCloudConfigured() { return CLOUD_ENGINE_CONFIGURED || directKeyUsable(); }
 
   const ENGINES_KNOWN_IDS = ['groq_whisper', 'local_whisper', 'google_speech', 'quran_asr_small', 'tajweedformer', 'whisper_quran_ft'];
   let activeEngineId = 'groq_whisper';
@@ -1178,11 +1198,11 @@
       if (token !== sessionFlushToken) return null;
 
       const useProxy = CLOUD_ENGINE_CONFIGURED;
-      const apiKey = getGroqKey();
-      if (!useProxy && !apiKey) return null;
+      const endpoint = cloudTranscribeUrl(); // proxy first; direct Groq only when opted in
+      if (!endpoint) return null;
+      const apiKey = useProxy ? '' : getGroqKey();
 
       const fd = new FormData();
-      let endpoint = GROQ_PROXY_URL;
       const headers = {};
       if (useProxy) {
         fd.append('audio', wavBlob, 'recitation.wav');
@@ -1194,7 +1214,6 @@
         fd.append('response_format', 'json');
         fd.append('temperature', '0');
         fd.append('prompt', 'تلاوة قرآنية بالعربية');
-        endpoint = GROQ_DIRECT_URL;
         headers['Authorization'] = 'Bearer ' + apiKey;
       }
 
@@ -2206,7 +2225,7 @@
 
   function engineReadyForLaunch(id) {
     if (id === 'google_speech') return true;
-    if (id === 'groq_whisper') return isCloudConfigured() || !!getGroqKey();
+    if (id === 'groq_whisper') return isCloudConfigured();
     if (id === 'local_whisper') return offlineModelReady;
     if (window.QuranASR5) {
       if (id === 'quran_asr_small') return !!(window.QuranASR5.state.small.installed || window.QuranASR5.state.small.ready);
