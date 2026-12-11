@@ -607,6 +607,54 @@ test.describe('Full App QA Pass', () => {
     expect(r.afterReturn).toBe(0);
   });
 
+  test('QA-FAIL-02: recitation sheikh help stops on leave and does not auto-resume', async ({ page }) => {
+    await stubAudioAndTrackInstances(page);
+    await openUnlocked(page);
+    const r = await page.evaluate(async () => {
+      const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+      const playing = () => window.__qaAudios.filter((a) => !a.paused && !a.ended).length;
+      const out = {};
+      window.switchMainTab('micTest');
+      window.playTarteelSheikhHelp();
+      await wait(250);
+      out.before = playing();
+      window.switchMainTab('khatm');
+      await wait(150);
+      out.afterLeave = playing();
+      window.switchMainTab('micTest');
+      await wait(150);
+      out.afterReturn = playing();
+      return out;
+    });
+    expect(r.before).toBe(1);
+    expect(r.afterLeave).toBe(0);
+    expect(r.afterReturn).toBe(0);
+  });
+
+  test('QA-FAIL-02: burda audio stops on leave and does not auto-resume', async ({ page }) => {
+    await stubAudioAndTrackInstances(page);
+    await openUnlocked(page);
+    const r = await page.evaluate(async () => {
+      const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+      const playing = () => window.__qaAudios.filter((a) => !a.paused && !a.ended).length;
+      const out = {};
+      window.switchMainTab('dhikr');
+      window.playBurdaFromTime(0, 0);
+      await wait(250);
+      out.before = playing();
+      window.switchMainTab('khatm');
+      await wait(150);
+      out.afterLeave = playing();
+      window.switchMainTab('dhikr');
+      await wait(150);
+      out.afterReturn = playing();
+      return out;
+    });
+    expect(r.before).toBe(1);
+    expect(r.afterLeave).toBe(0);
+    expect(r.afterReturn).toBe(0);
+  });
+
   test('QA-FAIL-02: quiz prompt audio stops on leave and does not auto-resume', async ({ page }) => {
     await stubAudioAndTrackInstances(page);
     await openUnlocked(page);
