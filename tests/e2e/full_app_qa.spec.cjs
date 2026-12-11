@@ -550,6 +550,65 @@ test.describe('Full App QA Pass', () => {
     expect(r.dvAfterLeave).toBe(0);
   });
 
+  test('QA-FAIL-02: dhikr (dalail) audio stops on leave, does not auto-resume, and a second visit is clean', async ({ page }) => {
+    await stubAudioAndTrackInstances(page);
+    await openUnlocked(page);
+    const r = await page.evaluate(async () => {
+      const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+      const playing = () => window.__qaAudios.filter((a) => !a.paused && !a.ended).length;
+      const out = {};
+      window.openSpiritualMode('dalail');
+      window.openDalailChapter('part1');
+      window.playDalailFromTime(0, 0);
+      await wait(250);
+      out.before = playing();
+      window.switchMainTab('khatm');
+      await wait(150);
+      out.afterLeave = playing();
+      window.switchMainTab('dhikr');
+      await wait(150);
+      out.afterReturn = playing();
+      window.playDalailFromTime(0, 0);
+      await wait(250);
+      out.secondStart = playing();
+      window.switchMainTab('khatm');
+      await wait(150);
+      out.secondLeave = playing();
+      return out;
+    });
+    expect(r.before).toBe(1);
+    expect(r.afterLeave).toBe(0);
+    expect(r.afterReturn).toBe(0);
+    expect(r.secondStart).toBe(1);
+    expect(r.secondLeave).toBe(0);
+  });
+
+  test('QA-FAIL-02: quiz prompt audio stops on leave and does not auto-resume', async ({ page }) => {
+    await stubAudioAndTrackInstances(page);
+    await openUnlocked(page);
+    const r = await page.evaluate(async () => {
+      const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+      const playing = () => window.__qaAudios.filter((a) => !a.paused && !a.ended).length;
+      const out = {};
+      window.sheikhQuizState.currentSurah = 1;
+      window.sheikhQuizState.promptAyah = 1;
+      window.switchMainTab('quiz');
+      window.playSheikhQuizPromptAudio();
+      await wait(250);
+      out.before = playing();
+      window.switchMainTab('khatm');
+      await wait(150);
+      out.afterLeave = playing();
+      window.switchMainTab('quiz');
+      await wait(150);
+      out.afterReturn = playing();
+      return out;
+    });
+    expect(r.before).toBe(1);
+    expect(r.afterLeave).toBe(0);
+    expect(r.afterReturn).toBe(0);
+  });
+
   test('QA-FAIL-03: Escape key should close the PWA Smart Install overlay (#pwaSmartInstallOverlay)', async ({ page }) => {
     test.fail(true, 'QA-FAIL-03: #pwaSmartInstallOverlay is not matched by handleAppBackNavigation overlay selector');
     await openUnlocked(page);
