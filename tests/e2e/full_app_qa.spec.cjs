@@ -682,10 +682,11 @@ test.describe('Full App QA Pass', () => {
   });
 
   test('QA-FAIL-03: Escape key should close the PWA Smart Install overlay (#pwaSmartInstallOverlay)', async ({ page }) => {
-    test.fail(true, 'QA-FAIL-03: #pwaSmartInstallOverlay is not matched by handleAppBackNavigation overlay selector');
     await openUnlocked(page);
     await page.evaluate(() => window.PWAInstaller.showPrompt(true));
     await expect(page.locator('#pwaSmartInstallOverlay')).toBeVisible();
+    // Wait for the pwaFadeIn animation to finish (opacity 0 counts as hidden for Back/Escape).
+    await page.waitForFunction(() => getComputedStyle(document.getElementById('pwaSmartInstallOverlay')).opacity === '1');
     await page.keyboard.press('Escape');
     await expect(page.locator('#pwaSmartInstallOverlay')).toBeHidden();
   });

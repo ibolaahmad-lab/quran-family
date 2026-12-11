@@ -252,7 +252,7 @@
         return r.width > 0 && r.height > 0;
       };
       const overlayCandidates = Array.prototype.slice
-        .call(document.querySelectorAll('.typography-modal-overlay, .tarteel-sheet-backdrop, [id$="Modal"], [class*="modal-overlay"]'))
+        .call(document.querySelectorAll('.typography-modal-overlay, .tarteel-sheet-backdrop, [id$="Modal"], [class*="modal-overlay"], #pwaSmartInstallOverlay'))
         .filter(overlayVisible)
         .filter((el, i, arr) => arr.indexOf(el) === i)
         .sort((a, b) => (parseInt(getComputedStyle(b).zIndex, 10) || 0) - (parseInt(getComputedStyle(a).zIndex, 10) || 0));
@@ -274,6 +274,9 @@
             closed = true;
           } else if (id === 'tarteelMistakesSheetModal' && typeof window.closeTarteelMistakesSheet === 'function') {
             window.closeTarteelMistakesSheet();
+            closed = true;
+          } else if (id === 'pwaSmartInstallOverlay' && window.PWAInstaller && typeof window.PWAInstaller.dismiss === 'function') {
+            window.PWAInstaller.dismiss();
             closed = true;
           }
         } catch (err) { closed = false; }
