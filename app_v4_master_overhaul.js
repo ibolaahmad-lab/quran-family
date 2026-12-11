@@ -147,6 +147,17 @@
     if (target !== 'home' && typeof window.pauseDailyVerseAudioIfPlaying === 'function') {
       try { window.pauseDailyVerseAudioIfPlaying(); } catch (e) {}
     }
+    // QA-FAIL-02: leave-only pauses for view-scoped players. Each guard pauses only
+    // while playing and only when the target is not the owner. Corner player untouched.
+    if (target !== 'quiz' && typeof window.pauseSheikhQuizPlayerIfPlaying === 'function') {
+      try { window.pauseSheikhQuizPlayerIfPlaying(); } catch (e) {}
+    }
+    if (target !== 'micTest' && typeof window.pauseTarteelSheikhIfPlaying === 'function') {
+      try { window.pauseTarteelSheikhIfPlaying(); } catch (e) {}
+    }
+    if (target !== 'dhikr' && typeof window.pauseDhikrAudioIfPlaying === 'function') {
+      try { window.pauseDhikrAudioIfPlaying(); } catch (e) {}
+    }
     try {
       localStorage.setItem('quran_active_tab', target);
     } catch (e) {}
@@ -2116,6 +2127,14 @@
     if (typeof showToast === 'function') showToast(isKu ? '🔊 شێخ ئایەتی دەستپێک دەخوێنێتەوە...' : '🔊 Scheich liest den Startvers...');
   };
 
+  // QA-FAIL-02: quiz prompt/continuation audio is view-scoped to the quiz tab.
+  // Pause only while playing; leave the element in place so no restart occurs.
+  window.pauseSheikhQuizPlayerIfPlaying = function () {
+    if (sqAudioPlayer && !sqAudioPlayer.paused) {
+      try { sqAudioPlayer.pause(); } catch (e) {}
+    }
+  };
+
   window.playSheikhQuizHelpContinuation = function () {
     sheikhQuizState.isRevealed = true;
     const targetBox = document.getElementById('sqTargetContainer');
@@ -3730,6 +3749,15 @@
     });
   }
   window.stopSpiritualAudio = stopSpiritualAudio;
+
+  // QA-FAIL-02: adhkar/dalail/burda audio is view-scoped to the dhikr tab.
+  // Pause only the element that is actually playing; keep the UI and state so
+  // returning shows the same view without restarting audio.
+  window.pauseDhikrAudioIfPlaying = function () {
+    [spiritualHtml5Audio, dalailAudioPlayer, burdaAudioPlayer].forEach(function (a) {
+      if (a && !a.paused) { try { a.pause(); } catch (e) {} }
+    });
+  };
 
   // Dual-Engine Guaranteed Audio Player for Dalail, Burdah & Duas (Works reliably on Android WebView + Desktop!)
   function playGuaranteedArabicAudio(options) {

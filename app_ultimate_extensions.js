@@ -3331,6 +3331,16 @@ function handleTarteelTopBack() {
 }
 window.handleTarteelTopBack = handleTarteelTopBack;
 
+// QA-FAIL-02: recitation-guide sheikh audio is view-scoped to the micTest tab.
+// Pause only while playing; never restart on return. Used by switchMainTab.
+window.pauseTarteelSheikhIfPlaying = function () {
+  if (!tarteelState.isSheikhPlaying || !tarteelState.sheikhAudio) return;
+  try { tarteelState.sheikhAudio.pause(); } catch (e) {}
+  tarteelState.isSheikhPlaying = false;
+  const icon = document.getElementById('tarteelSheikhHelpIcon');
+  if (icon) icon.className = 'fa-solid fa-headphones';
+};
+
 function returnFromQuizToRecitation() {
   if (window.QkL && typeof window.QkL.closeTop === 'function') {
     const openOv = document.getElementById('qkSurahOv') || document.getElementById('qkMemOv') || document.getElementById('cpQariOv');
