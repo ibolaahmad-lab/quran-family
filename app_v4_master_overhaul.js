@@ -3754,7 +3754,7 @@
   // Pause only the element that is actually playing; keep the UI and state so
   // returning shows the same view without restarting audio.
   window.pauseDhikrAudioIfPlaying = function () {
-    [spiritualHtml5Audio, dalailAudioPlayer, burdaAudioPlayer].forEach(function (a) {
+    [spiritualHtml5Audio, dalailAudioPlayer, burdaAudioPlayer, window.stickerDedicatedAudio].forEach(function (a) {
       if (a && !a.paused) { try { a.pause(); } catch (e) {} }
     });
   };
